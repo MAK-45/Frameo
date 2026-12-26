@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Cadre" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">#FF0E1116</item>
+        <item name="android:colorAccent">#FFFFB454</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:alertDialogTheme">@style/Cadre.Dialog</item>
+    </style>
+
+    <style name="Cadre.Dialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FFFFB454</item>
+        <item name="android:colorBackgroundFloating">#FF1D222B</item>
+    </style>
+</resources>

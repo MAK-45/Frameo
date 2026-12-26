@@ -1,0 +1,256 @@
+package io.github.mak45.cadre.ui
+
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import io.github.mak45.cadre.CadreApp
+import io.github.mak45.cadre.config.Screen
+import io.github.mak45.cadre.engine.type
+import io.github.mak45.cadre.system.CrashLog
+import io.github.mak45.cadre.system.DeviceInfo
+import io.github.mak45.cadre.system.ReturnButton
+import io.github.mak45.cadre.ui.Ui.add
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Réglages en plein écran : sections à gauche, contenu à droite. */
+class SettingsPanel(context: Context, private val app: CadreApp, private val panels: Panels, private var section: String) :
+    LinearLayout(context) {
+
+    private val form = FieldForm(context, app)
+    private val menu = Ui.column(context)
+    private val scroll = ScrollView(context)
+
+    /** Écran en cours de modification dans la section « Écrans », ou null pour la liste. */
+    private var editing: String? = null
+
+    init {
+        orientation = HORIZONTAL
+        setBackgroundColor(Color.argb(0xF7, 0x0E, 0x11, 0x16))
+        isClickable = true
+        val menuScroll = ScrollView(context).apply { addView(menu) }
+        menu.setPadding(dp(16), dp(20), dp(8), dp(20))
+        addView(menuScroll, LayoutParams(dp(240), MATCH_PARENT))
+        addView(scroll, LayoutParams(0, MATCH_PARENT, 1f))
+        rebuild()
+    }
+
+    /** Reconstruit le contenu avec les réglages actuels, sans perdre la position de défilement. */
+    fun rebuild() {
+        val position = scroll.scrollY
+        menu.removeAllViews()
+        val sections = listOf("screens" to "Écrans") + app.schema.groups.map { it.id to it.label } + ("info" to "Infos")
+        sections.forEach { (id, label) ->
+            menu.add(
+                Ui.text(context, label, 19f, if (id == section) Ui.ACCENT else Ui.INK).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    minHeight = dp(56)
+                    setPadding(dp(18), 0, dp(12), 0)
+                    background = Ui.pressable(if (id == section) Ui.CARD else Color.TRANSPARENT, dp(14).toFloat())
+                    setOnClickListener { show(id) }
+                },
+                gap = 4,
+            )
+        }
+        menu.add(Ui.button(context, "Fermer") { panels.close() }.apply { translationY = dp(8).toFloat() })
+
+        val content = Ui.column(context).apply { setPadding(dp(16), dp(24), dp(28), dp(28)) }
+        when (section) {
+            "screens" -> editing?.let(app.store.current::screen)?.let { buildScreen(content, it) } ?: buildScreens(content)
+            "info" -> buildInfo(content)
+            else -> buildGroup(content)
+        }
+        scroll.removeAllViews()
+        scroll.addView(content, LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+        scroll.post { scroll.scrollTo(0, position) }
+    }
+
+    /** Revient de l'écran modifié vers la liste. Renvoie faux si on y est déjà. */
+    fun back(): Boolean {
+        if (editing == null) return false
+        editing = null
+        rebuild()
+        return true
+    }
+
+    private fun show(id: String) {
+        section = id
+        editing = null
+        scroll.scrollTo(0, 0)
+        rebuild()
+    }
+
+    private fun buildGroup(content: LinearLayout) {
+        val group = app.schema.groups.first { it.id == section }
+        content.add(Ui.title(context, group.label), gap = 16)
+        content.add(
+            form.rows(group.fields, app.store.current[group.id]) { key, value ->
+                app.store.update(JSONObject().put(group.id, JSONObject().put(key, value)))
+            },
+            gap = 16,
+        )
+        if (group.id == "remote") buildQr(content)
+    }
+
+    private fun buildQr(content: LinearLayout) {
+        val remote = app.store.current["remote"]
+        if (!remote.on("enabled")) return
+        val address = app.remote.address()
+        if (address == null) {
+            content.add(Ui.text(context, "Le cadre n'est pas connecté au Wi-Fi.", 18f, Ui.WARNING), gap = 16)
+            content.add(leftAligned(Ui.button(context, "Réglages Wi-Fi d'Android") { open(Settings.ACTION_WIFI_SETTINGS) }))
+            return
+        }
+        val steps = Ui.column(context)
+            .add(Ui.text(context, "Scanne ce code avec l'appareil photo du téléphone.", 20f), gap = 12)
+            .add(Ui.text(context, "Le téléphone doit être sur le même Wi-Fi.", 16f, Ui.FAINT), gap = 20)
+            .add(Ui.text(context, "Ou ouvre cette adresse :", 16f, Ui.FAINT), gap = 4)
+            .add(Ui.text(context, address, 20f, Ui.ACCENT))
+        val link = "$address/#code=${remote.text("pin")}"
+        content.add(Ui.row(context).add(QrView(context, link, dp(260)), gap = 28).add(steps, weight = 1f))
+    }
+
+    private fun buildScreens(content: LinearLayout) {
+        content.add(Ui.title(context, "Écrans"), gap = 6)
+        content.add(Ui.text(context, "Ils défilent dans cet ordre. Touche un écran pour le régler.", 16f, Ui.FAINT), gap = 16)
+        val screens = app.store.current.screens
+        screens.forEachIndexed { i, screen ->
+            val problem = screen.type.missing(app, screen)
+            val detail = problem ?: when {
+                !screen.enabled -> "Hors du défilement"
+                screen.name != screen.kind.label -> screen.kind.label
+                else -> null
+            }
+            val names = Ui.column(context).add(Ui.text(context, screen.name, 20f))
+            detail?.let { names.add(Ui.text(context, it, 15f, if (problem != null) Ui.WARNING else Ui.FAINT)) }
+            val row = Ui.row(context).apply {
+                setPadding(dp(20), dp(12), dp(12), dp(12))
+                background = Ui.pressable(Ui.CARD, dp(14).toFloat())
+                setOnClickListener { editing = screen.id; scroll.scrollTo(0, 0); rebuild() }
+            }.add(names, gap = 12, weight = 1f)
+            if (i > 0) {
+                row.add(Ui.button(context, "↑") { move(i, i - 1) }.apply { contentDescription = "Monter" })
+            }
+            if (i < screens.lastIndex) {
+                row.add(Ui.button(context, "↓") { move(i, i + 1) }.apply { contentDescription = "Descendre" })
+            }
+            content.add(row, gap = 8)
+        }
+        content.add(leftAligned(Ui.button(context, "Ajouter un écran", primary = true) { addScreen() }).apply { setPadding(0, dp(8), 0, 0) })
+    }
+
+    private fun buildScreen(content: LinearLayout, screen: Screen) {
+        val header = Ui.row(context).add(Ui.button(context, "‹") { back() }.apply { contentDescription = "Retour" }, gap = 16)
+            .add(Ui.title(context, screen.name), weight = 1f)
+        content.add(header, gap = 6)
+        content.add(Ui.text(context, screen.kind.about, 16f, Ui.FAINT), gap = 16)
+        content.add(
+            form.rows(Screen.COMMON + screen.kind.fields, screen.values) { key, value ->
+                saveScreens { json -> if (json.getString("id") == screen.id) json.put(key, value) else json }
+            },
+            gap = 16,
+        )
+        content.add(
+            Ui.row(context)
+                .add(Ui.button(context, "Afficher maintenant", primary = true) {
+                    app.store.update(JSONObject().put("pinned", screen.id))
+                    panels.close()
+                }, gap = 12)
+                .add(Ui.button(context, "Supprimer") { confirmDelete(screen) }),
+        )
+    }
+
+    private fun buildInfo(content: LinearLayout) {
+        val info = DeviceInfo.read(context)
+        val photos = app.photos.state
+        content.add(Ui.title(context, "Infos"), gap = 16)
+        val lines = listOf(
+            "Android" to "${info.getString("android")} (API ${info.getInt("api")})",
+            "Modèle" to info.getString("model"),
+            "Processeur" to info.getString("chip"),
+            "Système" to info.getString("firmware"),
+            "Écran" to info.getString("screen"),
+            "Navigateur intégré" to info.getString("webview"),
+            "Mémoire" to "${info.getInt("freeMb")} Mo libres sur ${info.getInt("ramMb")} Mo",
+            "Cette appli" to "version ${info.getString("app")}, ${info.getInt("appMb")} Mo utilisés",
+            "Photos" to "${photos.index.size} ${if (photos.onCard) "sur la carte SD" else "en mémoire interne"}" +
+                if (photos.index.unreadable > 0) ", ${photos.index.unreadable} HEIC ignorées" else "",
+        )
+        lines.forEach { (name, value) ->
+            content.add(
+                Ui.row(context).add(Ui.text(context, name, 18f, Ui.FAINT).apply { minWidth = dp(200) }, gap = 12)
+                    .add(Ui.text(context, value), weight = 1f),
+                gap = 10,
+            )
+        }
+        val buttons = Ui.row(context).apply { setPadding(0, dp(12), 0, 0) }
+            .add(Ui.button(context, "Réglages d'Android") { open(Settings.ACTION_SETTINGS) }, gap = 12)
+            .add(Ui.button(context, "Wi-Fi") { open(Settings.ACTION_WIFI_SETTINGS) }, gap = 12)
+        if (DeviceInfo.isFrameoEnabled(context)) buttons.add(Ui.button(context, "Ouvrir Frameo") { openFrameo() })
+        content.add(buttons, gap = 16)
+
+        val crash = CrashLog.read(context)
+        if (crash.isNotEmpty()) {
+            content.add(Ui.text(context, "Dernière erreur", 18f, Ui.FAINT), gap = 4)
+            content.add(Ui.text(context, crash.lines().take(8).joinToString("\n"), 13f))
+        }
+    }
+
+    private fun openFrameo() {
+        val intent = context.packageManager.getLaunchIntentForPackage(DeviceInfo.FRAMEO_PACKAGE)
+            ?: Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(DeviceInfo.FRAMEO_PACKAGE)
+        panels.close()
+        ReturnButton.open(context, intent)
+    }
+
+    private fun open(action: String) {
+        panels.close()
+        ReturnButton.open(context, Intent(action))
+    }
+
+    private fun addScreen() {
+        val kinds = app.schema.kinds
+        form.pick("Quel écran ajouter ?", kinds.map { "${it.label} — ${it.about}" }, -1) { choice ->
+            val before = app.store.current.screens.map { it.id }.toSet()
+            val screens = screensJson().put(JSONObject().put("type", kinds[choice].id))
+            editing = app.store.update(JSONObject().put("screens", screens)).screens.firstOrNull { it.id !in before }?.id
+            scroll.scrollTo(0, 0)
+            rebuild()
+        }
+    }
+
+    private fun confirmDelete(screen: Screen) {
+        AlertDialog.Builder(context).setTitle("Supprimer « ${screen.name} » ?")
+            .setNegativeButton("Annuler", null)
+            .setPositiveButton("Supprimer") { _, _ ->
+                editing = null
+                saveScreens { json -> json.takeIf { it.getString("id") != screen.id } }
+            }.show()
+    }
+
+    private fun move(from: Int, to: Int) {
+        val screens = app.store.current.screens.toMutableList()
+        screens.add(to, screens.removeAt(from))
+        app.store.update(JSONObject().put("screens", JSONArray(screens.map { it.toJson() })))
+    }
+
+    /** Réécrit la liste des écrans ; renvoyer null supprime l'écran. */
+    private fun saveScreens(change: (JSONObject) -> JSONObject?) {
+        val screens = JSONArray(app.store.current.screens.mapNotNull { change(it.toJson()) })
+        app.store.update(JSONObject().put("screens", screens))
+    }
+
+    private fun screensJson() = JSONArray(app.store.current.screens.map { it.toJson() })
+
+    private fun leftAligned(view: View) = Ui.row(context).apply { addView(view) }
+
+    private fun dp(value: Int) = Ui.dp(context, value)
+}

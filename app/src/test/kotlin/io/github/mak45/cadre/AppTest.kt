@@ -1,0 +1,211 @@
+package io.github.mak45.cadre
+
+import android.Manifest
+import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.os.Environment
+import android.os.Looper
+import android.os.SystemClock
+import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+import io.github.mak45.cadre.engine.SCREEN_TYPES
+import io.github.mak45.cadre.engine.ScreenMode
+import io.github.mak45.cadre.engine.Stage
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.util.Calendar
+import java.util.concurrent.TimeUnit
+
+/**
+ * L'appli entière, sur les versions d'Android rencontrées sur ces cadres. Aucun de ces tests n'utilise Internet.
+ *
+ * `instrumentedPackages` : sans lui, `System.currentTimeMillis()` donnerait l'heure réelle et non l'heure simulée.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [27, 30], qualifiers = "w1280dp-h800dp-land-mdpi", instrumentedPackages = ["io.github.mak45.cadre"])
+class AppTest {
+    private val app get() = RuntimeEnvironment.getApplication() as CadreApp
+    private val stage: Stage get() = app.remote.display!!
+    private var controller: ActivityController<MainActivity>? = null
+
+    @Before
+    fun allowPhotos() = shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+
+    @After
+    fun close() {
+        controller?.pause()?.stop()?.destroy()
+        app.store.update(JSONObject("""{"remote":{"enabled":false}}"""))
+        app.network.submit {}.get()
+    }
+
+    @Test
+    fun `au premier demarrage, sans photo ni ville, l'horloge s'affiche`() {
+        open()
+        assertEquals("clock-1", stage.shownScreen)
+        assertEquals(ScreenMode.DAY, stage.shownMode)
+        assertTrue("l'écran reste allumé", keepsScreenOn())
+        Captures.save("appli-premier-demarrage") { stage.draw(it) }
+    }
+
+    @Test
+    fun `les photos du dossier defilent, puis cedent la place si elles disparaissent`() {
+        val folder = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+        listOf("a" to Color.RED, "b" to Color.GREEN, "c" to Color.BLUE).forEach { (name, color) -> photo(File(folder, "$name.jpg"), color) }
+        configure("""{"overlay":{"clock":false,"weather":false},"screens":[
+            {"id":"p","type":"photos","interval":"10","shuffle":false},{"id":"h","type":"clock"}]}""")
+        app.photos.rescan()
+        open()
+        assertEquals("p", stage.shownScreen)
+        assertColor("première photo", Color.RED)
+        settle(12_000)
+        assertColor("dix secondes plus tard", Color.GREEN)
+        stage.next(-1)
+        settle(3_000)
+        assertColor("retour en arrière", Color.RED)
+        stage.next(-1)
+        settle(3_000)
+        assertColor("la dernière, en revenant avant la première", Color.BLUE)
+
+        folder.listFiles()!!.forEach { it.delete() }
+        app.photos.rescan()
+        settle(3_000)
+        assertEquals("plus de photo : l'horloge prend le relais", "h", stage.shownScreen)
+    }
+
+    @Test
+    fun `chaque type d'ecran s'ouvre et se ferme`() {
+        app.weather.latest = sampleWeather()
+        open()
+        val urls = mapOf("web" to "http://127.0.0.1:9/", "stream" to "http://127.0.0.1:9/")
+        for (type in SCREEN_TYPES) {
+            val screen = JSONObject().put("id", "x-${type.id}").put("type", type.id).put("url", urls[type.id].orEmpty())
+            app.store.update(JSONObject().put("screens", org.json.JSONArray().put(screen)))
+            settle(1_500)
+            assertEquals("x-${type.id}", stage.shownScreen)
+            Captures.save("appli-ecran-${type.id}") { stage.draw(it) }
+        }
+    }
+
+    @Test
+    fun `tous les menus s'affichent`() {
+        app.weather.latest = sampleWeather()
+        open()
+        stage.panels.openMenu()
+        settle(500)
+        Captures.save("menu") { stage.draw(it) }
+        for (section in listOf("screens", "display", "overlay", "night", "weather", "remote", "info")) {
+            stage.panels.openSettings(section)
+            settle(500)
+            Captures.save("reglages-$section") { stage.draw(it) }
+        }
+        stage.panels.back()
+        assertFalse("Retour ferme les réglages", stage.panels.isOpen)
+    }
+
+    @Test
+    fun `le menu se referme tout seul et un cadre laisse au repos redevient un cadre`() {
+        open()
+        stage.panels.openMenu()
+        settle(5_000)
+        assertTrue(stage.panels.isOpen)
+        settle(10_000)
+        assertFalse(stage.panels.isOpen)
+    }
+
+    @Test
+    fun `une modification du telephone s'applique tout de suite`() {
+        open()
+        configure("""{"pinned":"clock-1","display":{"brightness":40}}""")
+        settle(1_500)
+        assertEquals("clock-1", stage.shownScreen)
+        assertEquals(0.4f, activity().window.attributes.screenBrightness, 0.001f)
+    }
+
+    @Test
+    fun `la nuit l'ecran a le droit de s'eteindre, un contact le rallume, le matin il revient`() {
+        clockAt(22, 58)
+        configure("""{"display":{"timezone":"Europe/Paris"},"night":{"enabled":true,"from":"23:00","to":"07:00","mode":"off"}}""")
+        open()
+        assertEquals(ScreenMode.DAY, stage.shownMode)
+        settle(3 * 60_000)
+        assertEquals(ScreenMode.NIGHT_OFF, stage.shownMode)
+        assertFalse("Android peut éteindre l'écran", keepsScreenOn())
+        stage.stayAwake()
+        settle(1_500)
+        assertEquals(ScreenMode.DAY, stage.shownMode)
+        settle(3 * 60_000)
+        assertEquals("deux minutes sans contact : la nuit reprend", ScreenMode.NIGHT_OFF, stage.shownMode)
+        val alarm = shadowOf(app.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms.single()
+        assertEquals("réveil programmé à 7 h", 7, Calendar.getInstance(app.zone).apply { timeInMillis = alarm.triggerAtMs }.get(Calendar.HOUR_OF_DAY))
+        settle(8 * 3_600_000)
+        assertEquals(ScreenMode.DAY, stage.shownMode)
+        assertTrue(keepsScreenOn())
+    }
+
+    @Test
+    fun `l'ecran eteint libere tout, et le rallumer retrouve l'affichage`() {
+        open()
+        controller!!.pause().stop()
+        settle(1_000)
+        assertNull("plus aucune scène", stage.surface)
+        assertEquals("", stage.shownScreen)
+        controller!!.restart().start().resume()
+        settle(1_500)
+        assertEquals("clock-1", stage.shownScreen)
+        assertNotNull(app.remote.state())
+    }
+
+    private fun open() {
+        controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        settle(2_000)
+    }
+
+    private fun configure(json: String) = app.store.update(JSONObject(json))
+
+    /** Attend les travaux de fond, puis laisse passer [ms] sur le thread principal. */
+    private fun settle(ms: Long) {
+        repeat(4) {
+            app.disk.submit {}.get()
+            shadowOf(Looper.getMainLooper()).idleFor(ms / 4, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    private fun clockAt(hour: Int, minute: Int) {
+        val paris = java.util.TimeZone.getTimeZone("Europe/Paris")
+        SystemClock.setCurrentTimeMillis(Calendar.getInstance(paris).apply { set(2026, Calendar.DECEMBER, 25, hour, minute, 0) }.timeInMillis)
+    }
+
+    private fun activity(): Activity = controller!!.get()
+    private fun keepsScreenOn() = activity().window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0
+
+    private fun photo(file: File, color: Int) {
+        file.parentFile!!.mkdirs()
+        val image = Bitmap.createBitmap(1600, 1000, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+        file.outputStream().use { image.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+    }
+
+    private fun assertColor(message: String, expected: Int) {
+        val image = Bitmap.createBitmap(stage.width, stage.height, Bitmap.Config.ARGB_8888)
+        stage.draw(android.graphics.Canvas(image))
+        val actual = image.getPixel(stage.width / 2, stage.height / 2)
+        val close = listOf(Color::red, Color::green, Color::blue).all { channel -> kotlin.math.abs(channel(actual) - channel(expected)) < 12 }
+        assertTrue("$message : attendu %08X, obtenu %08X".format(expected, actual), close)
+    }
+}

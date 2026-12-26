@@ -1,0 +1,63 @@
+package io.github.mak45.cadre.clock
+
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+
+/** Ce que l'utilisateur a choisi pour son horloge. */
+class Look(val accent: Int, val seconds: Boolean, val date: Boolean)
+
+/** L'heure à dessiner. [date] est déjà en français, par exemple « Jeudi 25 décembre ». */
+class ClockTime(val hour: Int, val minute: Int, val second: Int, val date: String)
+
+/**
+ * Un cadran d'horloge. Il ne fait que dessiner : [ClockView] s'occupe du temps qui passe.
+ *
+ * Tout doit être calculé à partir de `width` et `height`, pour marcher en paysage comme en portrait.
+ * Créer les [Paint] à la construction, jamais dans [draw].
+ */
+abstract class ClockFace(protected val look: Look) {
+    abstract fun draw(canvas: Canvas, width: Float, height: Float, time: ClockTime)
+
+    /** Vrai pendant une animation : le cadran est alors redessiné en continu. À garder bref. */
+    open val animating: Boolean get() = false
+
+    protected fun text(family: String, color: Int, align: Paint.Align = Paint.Align.CENTER) =
+        Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            typeface = Typeface.create(family, Typeface.NORMAL)
+            textAlign = align
+            this.color = color
+        }
+
+    /** Plus grande taille de texte pour que [sample] tienne dans [maxWidth] × [maxHeight]. */
+    protected fun Paint.fit(sample: String, maxWidth: Float, maxHeight: Float) {
+        textSize = 100f
+        textSize = minOf(maxWidth / measureText(sample), maxHeight / (-ascent() * CAP_HEIGHT)) * 100f
+    }
+
+    /** Écrit [text] centré verticalement sur [centerY], d'après la hauteur des chiffres et capitales. */
+    protected fun Canvas.drawCentered(text: String, x: Float, centerY: Float, paint: Paint) =
+        drawText(text, x, centerY - paint.ascent() * CAP_HEIGHT / 2, paint)
+
+    protected companion object {
+        const val INK = Color.WHITE
+        val FAINT = Color.argb(140, 255, 255, 255)
+
+        /** Hauteur des chiffres rapportée à la hauteur totale des lettres, pour la police Roboto. */
+        const val CAP_HEIGHT = 0.77f
+
+        fun two(value: Int): String = if (value < 10) "0$value" else value.toString()
+    }
+}
+
+/** Un cadran proposé dans les réglages. */
+class FaceChoice(val id: String, val label: String, val create: (Look) -> ClockFace)
+
+/** Tous les cadrans. Pour en ajouter un : une classe dans ce dossier, et une ligne ici. */
+val CLOCK_FACES: List<FaceChoice> = listOf(
+    FaceChoice("minimal", "Épurée", ::MinimalFace),
+    FaceChoice("analog", "Aiguilles", ::AnalogFace),
+    FaceChoice("flip", "Volets", ::FlipFace),
+    FaceChoice("words", "En toutes lettres", ::WordsFace),
+)
