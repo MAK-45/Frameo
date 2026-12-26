@@ -1,0 +1,61 @@
+# Cadre
+
+Appli libre qui remplace celle de Frameo sur un cadre photo Android bas de gamme : photos de la carte SD, horloges,
+météo, pages web, flux d'images. Réglable sur l'écran tactile ou depuis un téléphone. Sans root, sans compte, sans
+serveur extérieur.
+
+Réponds, commente et documente en **français**, en tutoyant. Les identifiants du code sont en anglais.
+
+## Vérifier son travail
+
+```bash
+./gradlew check                 # tests Kotlin + lint : à lancer après toute modification de core/ ou app/
+./gradlew assembleRelease       # APK : app/build/outputs/apk/release/app-release.apk
+npm test --prefix renderer      # rendu distant (npm ci --prefix renderer la première fois)
+node --test tools/              # outil ADB, sur un cadre simulé
+./gradlew :core:devServer       # télécommande dans un navigateur du PC, avec un faux cadre
+```
+
+Pour un changement visible, ne te contente pas des tests : regarde le résultat. Les captures d'écran des horloges, de la
+météo et des menus sont produites par les tests dans `app/build/captures/`.
+
+## Où se trouve quoi
+
+- `core/` : logique pure, sans Android, donc testée sur le PC. Réglages (`config/`), défilement et nuit (`engine/`),
+  serveur de la télécommande (`remote/`), lecture du flux (`stream/`), Open-Meteo (`weather/`).
+- `app/` : l'appli. `engine/Stage.kt` décide de ce qui est affiché, `scenes/` contient un fichier par type d'écran,
+  `clock/` un fichier par cadran, `ui/` les menus tactiles, `assets/remote/` la page du téléphone.
+- `renderer/` : serveur Node à lancer sur un PC. Chromium y fait tourner des pages three.js, le cadre reçoit des images.
+- `tools/cadre.mjs` : installation par ADB.
+- `docs/` : tutoriel, matériel, architecture, rendu distant.
+
+## Matériel visé
+
+Rockchip RK3326, Android 8.1 (API 27), environ 1 Go de RAM **dont un tiers de libre**, 1280 × 800, WebView 106.
+minSdk 23, targetSdk 28 volontaire (accès direct à la carte SD). Détails et incertitudes : @docs/appareil.md
+
+## Règles à ne pas enfreindre
+
+- **Jamais de root**, rien dans `/system`. Tout doit pouvoir être annulé par `node tools/cadre.mjs restaurer`.
+- **La mémoire d'abord.** Une seule scène vivante à la fois. Tout ce qu'une scène crée est libéré dans `stop()`. Pas
+  d'allocation dans `onDraw` ni par image. Pas de nouvelle bibliothèque dans `app/` : ni AndroidX, ni Compose, ni
+  coroutines. S'il en faut vraiment une, demande d'abord.
+- **Un réglage = un `Field`.** Déclaré une fois, il apparaît sur le cadre et sur le téléphone. N'écris jamais de
+  formulaire à la main.
+- **Aucun service tiers**, sauf Open-Meteo pour la météo. Rien ne doit sortir du réseau local sans être demandé.
+- **Le dépôt est public.** Jamais de photo personnelle, d'adresse IP réelle, de code de télécommande ni de clé.
+
+## Pièges connus
+
+- `core/` et `app/` sont compilés pour Java 8. `java.time` n'existe qu'à partir d'Android 8 : utilise `Calendar`.
+- Protège tout appel récent par `Build.VERSION.SDK_INT`. Lint le vérifie.
+- Une valeur de réglage invalide est ignorée et l'ancienne reste : `Field.parse` renvoie `null`, sans lever d'erreur.
+- `pm disable-user` n'est écrit sur le disque qu'après 10 s. Redémarrer avant l'annule.
+- Désactiver Frameo peut supprimer le Wi-Fi que Frameo avait enregistré.
+- `StreamPlayer` coupe après 30 s sans image. Le serveur de rendu répète donc la dernière toutes les 10 s.
+- La couleur, la taille et les polices des cadrans dépendent de la vraie police Roboto d'Android : juge-les sur une
+  capture, pas sur le code.
+
+## Git
+
+Messages de commit en français, à l'impératif, une idée par commit. Ne pousse pas sur `main` sans qu'on te le demande.
