@@ -79,3 +79,24 @@ curl -X PATCH -H "X-Pin: 123456" -d '{"display":{"brightness":40}}' http://192.1
 ```
 
 La liaison n'est pas chiffrée : elle est prévue pour ton réseau local. N'ouvre pas ce port sur Internet.
+
+## Clé de signature
+
+Les APK sont signés avec `app/cle-dev.keystore`, une clé **publique** : celui de GitHub et ceux que tu compiles sont
+interchangeables. En contrepartie, elle ne protège pas d'une fausse mise à jour, même s'il faudrait déjà avoir accès au
+cadre pour l'installer. Pour utiliser ta propre clé, à la racine du dépôt :
+
+```bash
+keytool -genkeypair -keystore ma-cle.jks -alias cadre -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Puis crée `keystore.properties` :
+
+```
+fichier=ma-cle.jks
+motDePasse=celui que tu viens de choisir
+alias=cadre
+```
+
+Git ignore ces deux fichiers : garde-en une copie ailleurs. Android refuse de remplacer une appli par une autre signature,
+il faut donc désinstaller l'ancienne une fois, et ses réglages sont perdus.
