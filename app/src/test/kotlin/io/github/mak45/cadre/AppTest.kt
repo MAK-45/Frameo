@@ -37,6 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowProcess
 import java.io.File
+import java.net.Socket
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
@@ -159,10 +160,18 @@ class AppTest {
     }
 
     @Test
-    fun `une modification du telephone s'applique tout de suite`() {
+    fun `une modification du telephone s'applique tout de suite et referme le QR code`() {
         open()
-        configure("""{"pinned":"clock-1","display":{"brightness":40}}""")
+        stage.panels.openSettings("remote")
+        assertTrue("200" in phone("GET", "/api/state"))
+        settle(500)
+        assertTrue("consulter ne ferme rien : un autre téléphone peut vouloir scanner", stage.panels.isOpen)
+        assertTrue("400" in phone("POST", "/api/action", """{"action":"inconnue"}"""))
+        settle(500)
+        assertTrue(stage.panels.isOpen)
+        assertTrue("200" in phone("PATCH", "/api/config", """{"pinned":"clock-1","display":{"brightness":40}}"""))
         settle(1_500)
+        assertFalse(stage.panels.isOpen)
         assertEquals("clock-1", stage.shownScreen)
         assertEquals(0.4f, activity().window.attributes.screenBrightness, 0.001f)
     }
@@ -256,6 +265,18 @@ class AppTest {
     }
 
     private fun configure(json: String) = app.store.update(JSONObject(json))
+
+    /** Envoie une requête comme le ferait la page du téléphone. Renvoie la première ligne de la réponse. */
+    private fun phone(method: String, path: String, body: String = ""): String {
+        val pin = app.store.current["remote"].text("pin")
+        return Socket("127.0.0.1", app.remote.port).use { socket ->
+            socket.soTimeout = 5_000
+            socket.getOutputStream().write(
+                "$method $path HTTP/1.1\r\nHost: cadre\r\nX-Pin: $pin\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body".toByteArray(),
+            )
+            socket.getInputStream().bufferedReader().readLine()
+        }
+    }
 
     /** Attend les travaux de fond, puis laisse passer [ms] sur le thread principal. */
     private fun settle(ms: Long) {

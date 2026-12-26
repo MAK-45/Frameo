@@ -25,7 +25,15 @@ class RemoteService(private val app: CadreApp) : FrameControl {
     var display: Stage? = null
 
     private val api = RemoteApi(app.store, app.schema, this, ::asset)
-    private val server = HttpServer(api::handle)
+    private val server = HttpServer { request ->
+        api.handle(request).also { response ->
+            // On vient de scanner le QR code et on commande : le menu du cadre ne doit pas cacher le résultat.
+            if (request.method != "GET" && response.status == 200) app.main.post { display?.panels?.close() }
+        }
+    }
+
+    /** Port du serveur, ou 0 s'il est arrêté. */
+    internal val port get() = server.port
 
     /** Gardent le cadre joignable la nuit, écran éteint. Il est branché sur le secteur : pas de batterie à économiser. */
     private val cpu = (app.getSystemService(Context.POWER_SERVICE) as PowerManager)
