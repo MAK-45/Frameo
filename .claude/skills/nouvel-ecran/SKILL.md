@@ -7,8 +7,9 @@ description: Ajoute un type d'écran au cadre (agenda, citation, domotique, comp
 
 1. **Choisis la forme la plus légère.**
    - Du texte ou un dessin simple : une vue Android, comme `WeatherScene`. C'est le cas normal.
+   - De la 3D : la puce graphique du cadre, sur une surface à part, comme `SolidView` et `gl/`.
    - Une page web existante et légère : l'écran « Page web » suffit, sans code.
-   - Une animation lourde ou du three.js : une scène dans `renderer/` (skill `nouvelle-scene-3d`), sans code dans l'appli.
+   - Une page three.js lourde : le rendu distant (skill `nouvelle-scene-3d`), seulement si un PC peut rester allumé.
 
 2. **Sépare la logique de l'affichage.** Ce qui calcule, lit du JSON ou choisit va dans `core/`, avec ses tests d'abord.
 
@@ -19,6 +20,7 @@ description: Ajoute un type d'écran au cadre (agenda, citation, domotique, comp
        id = "countdown", // enregistré dans les réglages : ne change plus ensuite
        label = "Compte à rebours",
        about = "Les jours qui restent avant une date.",
+       icon = "M5 4 L19 4 L12 12 Z M12 12 L19 20 L5 20 Z", // tracé SVG sur 24 × 24 : seulement M, L, C, A et Z
        fields = listOf(Text("title", "Titre", hint = "Vacances")),
        missing = { _, screen -> if (screen.values.text("title").isEmpty()) "Donne-lui un titre." else null },
        create = ::CountdownScene,
@@ -34,8 +36,14 @@ description: Ajoute un type d'écran au cadre (agenda, citation, domotique, comp
    `missing` renvoie une phrase qui dit quoi faire, ou `null` si tout est prêt. Un écran incomplet est sauté dans le
    défilement, et la phrase s'affiche sur le cadre et sur le téléphone.
 
-4. **Ajoute-le à `SCREEN_TYPES`** dans `engine/ScreenTypes.kt`. Les deux interfaces de réglage le proposent alors
-   toutes seules.
+   Trois possibilités en plus :
+   - `plays = true` si l'écran défile de lui-même, comme un diaporama : le menu lui donne alors Pause et Suivant.
+   - Un `Choice` dont les `Option` ont une `image` (un fichier de `assets/remote/`) devient une galerie, proposée dans le menu
+     du cadre. Glisser du doigt passe d'une option à l'autre.
+   - `.onlyIf("autre", listOf("valeur"))` cache un réglage qui n'a de sens qu'avec certaines valeurs d'un autre.
+
+4. **Ajoute-le à `SCREEN_TYPES`** dans `engine/ScreenTypes.kt`. Le menu du cadre et la page du téléphone le proposent alors
+   tout seuls.
 
 5. **Vérifie** : ajoute l'écran à `ScreenshotTest`, lance `./gradlew check`, puis regarde l'image dans
    `app/build/captures/`, en paysage et en portrait.

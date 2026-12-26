@@ -1,9 +1,12 @@
 ---
 name: nouvelle-scene-3d
-description: Crée une scène three.js ou une animation lourde calculée sur le PC et diffusée au cadre en images. À utiliser pour toute demande de 3D, de WebGL, de shaders ou d'animation trop lourde pour le cadre.
+description: Crée une page three.js calculée par un PC et diffusée au cadre en images. À utiliser seulement si on accepte qu'un ordinateur reste allumé, ou pour une animation bien trop lourde pour le cadre. Pour une horloge 3D, prends plutôt nouvelle-horloge.
 ---
 
 # Ajouter une scène au rendu distant
+
+Cette voie demande un ordinateur allumé en permanence. Le projet cherche à s'en passer : si le cadre peut dessiner la scène
+lui-même, comme ses horloges 3D (`app/gl/`), préfère cela, ou pose la question avant de commencer.
 
 1. **Copie `renderer/scenes/horloge-3d/`** sous un nouveau nom (a-z, 0-9 et tirets). `index.html` déclare déjà three.js.
 

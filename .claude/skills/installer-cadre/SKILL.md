@@ -15,7 +15,9 @@ Demande : $ARGUMENTS (vide = installer)
 3. `node tools/cadre.mjs installer`.
 4. `node tools/cadre.mjs capture` et regarde l'image. Puis `node tools/cadre.mjs memoire`, à comparer avec
    `docs/appareil.md`.
-5. `remplacer` et `restaurer` seulement si c'est demandé. Avant `remplacer`, rappelle que le Wi-Fi peut être à
+5. Fais afficher une horloge 3D pendant deux changements de minute, puis lis « Horloges en relief » dans Réglages → Infos :
+   images par seconde et finesse. Personne ne les a encore mesurées sur un vrai cadre, note-les dans `docs/appareil.md`.
+6. `remplacer` et `restaurer` seulement si c'est demandé. Avant `remplacer`, rappelle que le Wi-Fi peut être à
    ressaisir. Après, attends la fin de la commande avant tout redémarrage.
 
 Jamais de `adb root`, de `su`, de `remount` ni de mode fastboot, même si le cadre l'accepte.
