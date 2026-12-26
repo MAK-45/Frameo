@@ -131,9 +131,15 @@ async function install(tools, argument) {
   shell("settings", "put", "global", "stay_on_while_plugged_in", "0");
 
   if (api >= 24) shell("cmd", "package", "set-home-activity", HOME);
+  // Android relance sans fin un écran d'accueil qui plante : seul le journal des plantages le révèle.
+  const crashes = () => shell("logcat", "-b", "crash", "-d").split(`Process: ${APP},`).length;
+  const before = crashes();
+  shell("input", "keyevent", "KEYCODE_WAKEUP"); // sur un cadre en veille, rien ne s'afficherait
   shell("am", "start", "-n", HOME);
-  await tools.wait(3_000);
-  if (!shell("pidof", APP)) throw new Problem("L'appli est installée mais s'arrête aussitôt. Regarde pourquoi avec : adb logcat -b crash -d");
+  await tools.wait(5_000);
+  if (!shell("pidof", APP) || crashes() > before) {
+    throw new Problem("L'appli est installée mais s'arrête aussitôt. Regarde pourquoi avec : adb logcat -b crash -d");
+  }
 
   const home = currentHome(shell, api);
   if (home === HOME) {

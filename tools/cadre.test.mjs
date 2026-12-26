@@ -20,6 +20,8 @@ class FakeFrame {
   installResult = "Performing Streamed Install\nSuccess\n";
   wifi = true;
   answer = true;
+  crashing = false;
+  crashLog = "E AndroidRuntime: Process: io.github.mak45.cadre, PID: 101\n"; // ancien plantage, déjà corrigé
   calls = [];
   printed = "";
   stateFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "cadre-")), "etat.json");
@@ -62,6 +64,8 @@ class FakeFrame {
     if (line.startsWith("settings get")) return `${this.settings[`${words[2]}/${words[3]}`]}\n`;
     if (line.startsWith("settings put")) this.settings[`${words[2]}/${words[3]}`] = words[4];
     if (line.startsWith("settings delete")) this.settings[`${words[2]}/${words[3]}`] = "null";
+    if (line.startsWith("logcat -b crash")) return this.crashLog;
+    if (line.startsWith("am start") && this.crashing) this.crashLog += "E AndroidRuntime: Process: io.github.mak45.cadre, PID: 102\n";
     if (line.startsWith("pidof")) return this.installed.has(APP) ? "4242\n" : "";
     if (line.startsWith("ip addr")) return this.wifi ? "    inet 192.168.1.50/24 brd 192.168.1.255\n" : "    link/ether\n";
     return "";
@@ -120,6 +124,13 @@ test("installer met l'appli en écran d'accueil sans toucher à Frameo", async (
   assert.ok(frame.calls.includes(`install -r -g ${apk}`));
   assert.deepEqual([...frame.disabled], []);
   assert.match(frame.printed, /écran d'accueil du cadre/);
+});
+
+test("installer réveille l'écran, et signale une appli qui plante en boucle", async () => {
+  await run("installer", apk);
+  assert.ok(frame.calls.indexOf("shell input keyevent KEYCODE_WAKEUP") < frame.calls.findIndex((call) => call.startsWith("shell am start")));
+  frame.crashing = true;
+  await assert.rejects(run("installer", apk), /s'arrête aussitôt/);
 });
 
 test("un refus d'installation est traduit", async () => {
