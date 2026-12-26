@@ -50,6 +50,7 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
     @Volatile // lu aussi par la télécommande
     private var shown: Wanted? = null
     private var started = false
+    private var room = 0
     private var rotateAt = 0L
     private var awakeUntil = 0L
     private val refresher = Runnable { refresh() }
@@ -117,14 +118,22 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
         scheduleRefresh(config, now, night)
     }
 
-    /** Passe à la photo ou à l'écran suivant (1) ou précédent (-1). */
+    /** Passe à la photo, à l'écran ou au style suivant (1) ou précédent (-1). */
     fun next(direction: Int) {
         if (scene?.step(direction) == true || app.safeMode) return
         val config = app.store.current
-        if (config.pinned.isNotEmpty()) return
+        if (config.pinned.isNotEmpty()) return browse(config, direction)
         val target = playlist.step(config, shown?.screen?.id, direction) ?: return
         replace(wantedFor(target))
         refresh()
+    }
+
+    /** Un écran choisi dans le menu ne défile pas : glisser du doigt change son style, s'il en propose plusieurs. */
+    private fun browse(config: Config, direction: Int) {
+        val screen = config.screen(config.pinned) ?: return
+        val gallery = screen.kind.gallery ?: return
+        val style = gallery.neighbor(screen.values.text(gallery.key), direction)
+        app.store.update { it.change(screen.id, gallery.key, style.value) }
     }
 
     private fun wantedFor(screen: Screen?) = Wanted(screen, problemOf(screen), ScreenMode.DAY, app.zone.id)
@@ -140,6 +149,13 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
     fun stayAwake() {
         awakeUntil = System.currentTimeMillis() + AWAKE_MS
         refresh()
+    }
+
+    /** Remonte l'écran en cours pour que son milieu, l'heure par exemple, reste visible au-dessus d'un menu haut de [height]. */
+    fun makeRoom(height: Int) {
+        if (height == room) return
+        room = height
+        sceneLayer.animate().translationY(-height / 2f).setDuration(FADE_OUT_MS)
     }
 
     fun previewBrightness(percent: Int) = ScreenPower.apply(activity, keepOn = true, brightness = percent / 100f)
@@ -295,6 +311,6 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
         const val FADE_IN_MS = 380L
         const val MIN_DELAY_MS = 50L
         val NIGHT_COLOR = Color.rgb(0xFF, 0x7A, 0x5C)
-        val SAFE_SCREEN = Screen("sans-echec", ClockType, Values(Screen.COMMON + ClockType.fields, null))
+        val SAFE_SCREEN = Screen("sans-echec", ClockType, Values(ClockType.allFields, null))
     }
 }

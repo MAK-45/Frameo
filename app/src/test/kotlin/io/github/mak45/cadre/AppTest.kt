@@ -10,13 +10,20 @@ import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+import android.widget.TextView
+import io.github.mak45.cadre.clock.CLOCK_FACES
+import io.github.mak45.cadre.clock.ClockView
+import io.github.mak45.cadre.clock.SolidView
 import io.github.mak45.cadre.engine.SCREEN_TYPES
 import io.github.mak45.cadre.engine.ScreenMode
 import io.github.mak45.cadre.engine.Stage
 import io.github.mak45.cadre.engine.type
+import io.github.mak45.cadre.scenes.ClockScene
 import io.github.mak45.cadre.scenes.StreamScene
 import io.github.mak45.cadre.system.StartGuard
+import io.github.mak45.cadre.ui.MenuMemory
 import io.github.mak45.cadre.ui.OverlayView
 import org.json.JSONObject
 import org.junit.After
@@ -139,21 +146,89 @@ class AppTest {
         val overlay = (0 until stage.childCount).map(stage::getChildAt).single { it is OverlayView }
         assertEquals("l'heure des photos ne transparaît pas sous le menu", 0f, overlay.alpha)
         Captures.save("menu-$name", width, height) { stage.draw(it) }
+        app.store.update { it.change("clock-1", "face", "analog") }
+        app.store.update(JSONObject("""{"pinned":"clock-1"}"""))
+        settle(1_500)
+        assertTrue("choisir un mode laisse le menu ouvert, pour voir le résultat derrière", stage.panels.isOpen)
+        Captures.save("menu-horloge-$name", width, height) { stage.draw(it) }
         for (section in listOf("screens", "display", "overlay", "night", "weather", "remote", "info")) {
             stage.panels.openSettings(section)
             settle(500)
             Captures.save("reglages-$section-$name", width, height) { stage.draw(it) }
         }
+        for (face in listOf("analog", "flaps")) {
+            app.store.update { it.change("clock-1", "face", face) }
+            stage.panels.openSettings("screens", "clock-1")
+            settle(500)
+            Captures.save("reglages-horloge-$face-$name", width, height) { stage.draw(it) }
+        }
         stage.panels.back()
-        assertFalse("Retour ferme les réglages", stage.panels.isOpen)
+        assertTrue("d'un écran, Retour revient à la liste", stage.panels.isOpen)
+        stage.panels.back()
+        assertFalse("puis ferme les réglages", stage.panels.isOpen)
         assertEquals(1f, overlay.alpha)
+    }
+
+    @Test
+    fun `le menu change de mode, de cadran, et ajoute un type d'ecran encore jamais utilise`() {
+        open()
+        stage.panels.openMenu()
+        press("Horloge")
+        assertEquals("clock-1", app.store.current.pinned)
+        press("Épurée")
+        assertEquals("minimal", app.store.current.screen("clock-1")!!.values.text("face"))
+        assertTrue(stage.panels.isOpen)
+
+        press("Page web, Ajouter")
+        assertEquals("web-1", app.store.current.pinned)
+        assertNotNull("il manque l'adresse : on arrive droit sur ses réglages", find(stage.panels) { it is TextView && it.text == "Adresse" })
+        stage.panels.openMenu()
+        assertNull("il n'est plus à ajouter", labelled("Page web, Ajouter"))
+
+        press("Défilement, À tour de rôle")
+        assertEquals("", app.store.current.pinned)
+        press("Défilement, Régler")
+        assertNotNull("un second appui ouvre les réglages", find(stage.panels) { it is TextView && it.text == "Ajouter un écran" })
+    }
+
+    @Test
+    fun `glisser sur une horloge choisie dans le menu change de cadran`() {
+        configure("""{"pinned":"clock-1","screens":[{"id":"clock-1","type":"clock","face":"minimal"}]}""")
+        open()
+        fun face() = app.store.current.screen("clock-1")!!.values.text("face")
+        stage.next(1)
+        assertEquals("analog", face())
+        stage.next(-1)
+        stage.next(-1)
+        assertEquals("en boucle", CLOCK_FACES.last().id, face())
+    }
+
+    @Test
+    fun `chaque cadran a sa vignette`() {
+        val memory = MenuMemory(app)
+        for (face in CLOCK_FACES) assertNotNull("il manque app/src/main/assets/remote/${face.image}", memory.image(face.image))
+    }
+
+    @Test
+    fun `une horloge en relief impossible a dessiner est remplacee par une horloge plate`() {
+        val screen = configure("""{"screens":[{"id":"h","type":"clock","face":"flaps"}]}""").screens.single()
+        val scene = ClockScene(app, app, screen)
+        scene.start()
+        assertNotNull("l'aperçu du téléphone doit savoir où regarder", scene.surface)
+        assertNotNull(find(scene.view) { it is SolidView })
+        scene.onFailure(IllegalStateException("puce graphique capricieuse"))
+        assertNull(find(scene.view) { it is SolidView })
+        assertNotNull(find(scene.view) { it is ClockView })
+        assertNull("l'aperçu revient à la fenêtre", scene.surface)
+        scene.stop()
+        assertEquals("rien ne reste", 0, scene.view.childCount)
     }
 
     @Test
     fun `le menu se referme tout seul et un cadre laisse au repos redevient un cadre`() {
         open()
         stage.panels.openMenu()
-        settle(5_000)
+        settle(15_000)
         assertTrue(stage.panels.isOpen)
         settle(10_000)
         assertFalse(stage.panels.isOpen)
@@ -297,6 +372,20 @@ class AppTest {
         val time = Calendar.getInstance(paris).apply { set(2026, Calendar.DECEMBER, 25, hour, minute, 0) }.timeInMillis
         SystemClock.setCurrentTimeMillis(time)
         return time
+    }
+
+    private fun find(view: View, matches: (View) -> Boolean): View? = when {
+        matches(view) -> view
+        view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), matches) }
+        else -> null
+    }
+
+    private fun labelled(label: String) =
+        find(stage.panels) { it.isClickable && (it.contentDescription == label || (it as? TextView)?.text == label) }
+
+    private fun press(label: String) {
+        labelled(label)!!.performClick()
+        settle(1_000)
     }
 
     private fun exactly(size: Int) = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)

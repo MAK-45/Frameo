@@ -8,16 +8,21 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
-import android.widget.HorizontalScrollView
 import io.github.mak45.cadre.CadreApp
+import io.github.mak45.cadre.config.Config
+import io.github.mak45.cadre.config.Schema
+import io.github.mak45.cadre.config.ScreenKind
 import io.github.mak45.cadre.config.Slider
 import io.github.mak45.cadre.engine.Stage
+import io.github.mak45.cadre.engine.type
 import io.github.mak45.cadre.ui.Ui.add
 import org.json.JSONObject
 
 /** Le menu et les réglages, par-dessus l'écran en cours. Créés à l'ouverture, jetés à la fermeture. */
 class Panels(context: Context, private val app: CadreApp, private val stage: Stage) : FrameLayout(context) {
     private var settings: SettingsPanel? = null
+    private var sheet: View? = null
+    private val memory = MenuMemory(context)
     private val autoClose = Runnable { close() }
 
     val isOpen: Boolean get() = childCount > 0
@@ -26,12 +31,13 @@ class Panels(context: Context, private val app: CadreApp, private val stage: Sta
         replaceWith(null)
         val shade = View(context).apply { setOnClickListener { close() } }
         addView(shade, MATCH_PARENT, MATCH_PARENT)
-        addView(menu(), LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
+        sheet = menu().also { addView(it, LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM)) }
         stage.refresh()
     }
 
-    fun openSettings(section: String) {
-        val panel = SettingsPanel(context, app, this, section)
+    /** Ouvre une section des réglages. [screen] : aller droit aux réglages de cet écran. */
+    fun openSettings(section: String, screen: String? = null) {
+        val panel = SettingsPanel(context, app, this, memory, section, screen)
         replaceWith(panel)
         addView(panel, MATCH_PARENT, MATCH_PARENT)
         stage.refresh()
@@ -40,6 +46,7 @@ class Panels(context: Context, private val app: CadreApp, private val stage: Sta
     fun close() {
         if (!isOpen) return
         replaceWith(null)
+        memory.clear()
         app.main.removeCallbacks(autoClose)
         stage.refresh()
     }
@@ -52,7 +59,13 @@ class Panels(context: Context, private val app: CadreApp, private val stage: Sta
     private fun replaceWith(panel: SettingsPanel?) {
         removeAllViews()
         settings = panel
+        sheet = null
         restartTimer()
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        stage.makeRoom(sheet?.height ?: 0)
     }
 
     /** Les réglages ont changé, ici ou depuis le téléphone : on redessine sans fermer. */
@@ -75,7 +88,7 @@ class Panels(context: Context, private val app: CadreApp, private val stage: Sta
         val config = app.store.current
         val sheet = Ui.column(context).apply {
             setPadding(dp(24), dp(20), dp(24), dp(20))
-            background = Ui.rounded(Color.rgb(0x15, 0x19, 0x21), dp(24).toFloat())
+            background = Ui.rounded(Color.rgb(0x12, 0x16, 0x1D), dp(24).toFloat())
             isClickable = true // un appui à côté d'un bouton ne ferme pas le menu
         }
         if (app.safeMode) {
@@ -83,40 +96,85 @@ class Panels(context: Context, private val app: CadreApp, private val stage: Sta
             val resume = Ui.button(context, "Reprendre l'affichage normal", primary = true) { close(); app.leaveSafeMode() }
             sheet.add(Ui.row(context).add(resume), gap = 16)
         }
-
-        val screens = Ui.row(context)
-        screens.add(chip("Défilement", config.pinned.isEmpty(), ""), gap = 10)
-        config.screens.forEach { screens.add(chip(it.name, config.pinned == it.id, it.id), gap = 10) }
-        sheet.add(HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(screens)
-        }, gap = 16)
-
-        val controls = Ui.row(context)
-        controls.add(Ui.symbol(context, "‹", "Précédent") { stage.next(-1) }, gap = 8)
-        controls.add(Ui.button(context, if (stage.paused) "Reprendre" else "Pause") { stage.setPaused(!stage.paused); openMenu() }, gap = 8)
-        controls.add(Ui.symbol(context, "›", "Suivant") { stage.next(1) }, gap = 20)
-        val brightness = app.schema.groups.first { it.id == "display" }.fields.first { it.key == "brightness" } as Slider
-        controls.add(Ui.text(context, "Luminosité", 16f, Ui.FAINT), gap = 4)
-        controls.add(
-            FieldForm(context, app).bar(brightness, config["display"].int("brightness"), stage::previewBrightness) { value ->
-                app.store.update(JSONObject().put("display", JSONObject().put("brightness", value)))
-            },
-            gap = 16, weight = 1f,
-        )
-        controls.add(Ui.button(context, "Téléphone") { openSettings("remote") }, gap = 8)
-        controls.add(Ui.button(context, "Réglages", primary = true) { openSettings("screens") })
-        return sheet.add(controls)
+        sheet.add(modes(config), gap = 16)
+        val screen = config.screen(config.pinned.ifEmpty { stage.shownScreen })
+        val plays = config.pinned.isEmpty() || screen?.kind?.plays == true
+        screen?.kind?.gallery?.let { field ->
+            val styles = Pieces.gallery(context, memory, field, screen.values.text(field.key)) { value ->
+                app.store.update { it.change(screen.id, field.key, value) }
+            }
+            sheet.add(styles, gap = 16)
+        }
+        return sheet.add(controls(config, plays))
     }
 
-    private fun chip(label: String, selected: Boolean, id: String) = Ui.button(context, label, primary = selected) {
-        app.store.update(JSONObject().put("pinned", id))
+    /**
+     * Ce que le cadre sait afficher : le défilement, chaque écran déjà réglé, puis les types d'écran encore jamais utilisés.
+     * Un nouveau type apparaît donc ici sans rien changer à ce fichier.
+     */
+    private fun modes(config: Config): View {
+        val shelf = Shelf(context, "modes", memory)
+        val rotating = config.pinned.isEmpty()
+        val rotation = Pieces.tile(context, Schema.ROTATION_ICON, "Défilement", if (rotating) "Régler" else "À tour de rôle", rotating) {
+            if (rotating) openSettings("screens") else pin("")
+        }
+        shelf.add(rotation, rotating)
+        for (screen in config.screens) {
+            val pinned = screen.id == config.pinned
+            val hint = when {
+                pinned -> "Régler"
+                screen.type.missing(app, screen) != null -> "À régler"
+                screen.name != screen.kind.label -> screen.kind.label
+                else -> ""
+            }
+            shelf.add(
+                Pieces.tile(context, screen.kind.icon, screen.name, hint, pinned) {
+                    if (pinned) openSettings("screens", screen.id) else pin(screen.id)
+                },
+                pinned,
+            )
+        }
+        for (kind in app.schema.kinds) if (config.screens.none { it.kind.id == kind.id }) {
+            shelf.add(Pieces.tile(context, kind.icon, kind.label, "Ajouter", faded = true) { add(kind) })
+        }
+        return shelf
+    }
+
+    private fun pin(id: String) = app.store.update(JSONObject().put("pinned", id))
+
+    /** Ajoute l'écran et l'affiche. S'il lui manque quelque chose, une adresse par exemple, on va droit à ses réglages. */
+    private fun add(kind: ScreenKind) {
+        val config = app.store.update { it.add(kind.id) }
+        val screen = config.screen(config.pinned)?.takeIf { it.kind.id == kind.id } ?: return
+        if (screen.type.missing(app, screen) != null) openSettings("screens", screen.id)
+    }
+
+    /** [plays] : quelque chose défile, on propose donc de l'arrêter ou de passer à la suite. */
+    private fun controls(config: Config, plays: Boolean): View {
+        fun step(direction: Int) = { stage.next(direction); openMenu() }
+        val playback = Ui.row(context)
+        if (plays) {
+            playback.add(Ui.symbol(context, "‹", "Précédent", step(-1)), gap = 8)
+                .add(Ui.button(context, if (stage.paused) "Reprendre" else "Pause") { stage.setPaused(!stage.paused); openMenu() }, gap = 8)
+                .add(Ui.symbol(context, "›", "Suivant", step(1)), gap = 20)
+        }
+        val brightness = app.schema.groups.first { it.id == "display" }.fields.first { it.key == "brightness" } as Slider
+        val bar = FieldForm(context, app, memory).bar(brightness, config["display"].int("brightness"), stage::previewBrightness) { value ->
+            app.store.update(JSONObject().put("display", JSONObject().put("brightness", value)))
+        }
+        playback.add(Ui.text(context, "Luminosité", 16f, Ui.FAINT), gap = 4).add(bar, gap = 16, weight = 1f)
+        val doors = Ui.row(context)
+            .add(Ui.button(context, "Téléphone") { openSettings("remote") }, gap = 8)
+            .add(Ui.button(context, "Réglages", primary = true) { openSettings("screens") })
+        if (resources.configuration.screenWidthDp >= WIDE_DP) return playback.add(doors)
+        return Ui.column(context).add(playback, gap = 12).add(doors.apply { gravity = Gravity.END })
     }
 
     private fun dp(value: Int) = Ui.dp(context, value)
 
     private companion object {
-        const val MENU_TIMEOUT_MS = 12_000L
+        const val MENU_TIMEOUT_MS = 20_000L
         const val SETTINGS_TIMEOUT_MS = 5 * 60_000L
+        const val WIDE_DP = 960
     }
 }

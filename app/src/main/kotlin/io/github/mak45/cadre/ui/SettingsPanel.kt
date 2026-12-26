@@ -22,15 +22,15 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Réglages en plein écran : sections à gauche, contenu à droite. */
-class SettingsPanel(context: Context, private val app: CadreApp, private val panels: Panels, private var section: String) :
-    LinearLayout(context) {
+class SettingsPanel(
+    context: Context, private val app: CadreApp, private val panels: Panels, memory: MenuMemory, private var section: String,
+    /** Écran en cours de modification dans la section « Écrans », ou null pour la liste. */
+    private var editing: String?,
+) : LinearLayout(context) {
 
-    private val form = FieldForm(context, app)
+    private val form = FieldForm(context, app, memory)
     private val menu = Ui.column(context)
     private val scroll = ScrollView(context)
-
-    /** Écran en cours de modification dans la section « Écrans », ou null pour la liste. */
-    private var editing: String? = null
 
     init {
         orientation = HORIZONTAL
@@ -148,9 +148,10 @@ class SettingsPanel(context: Context, private val app: CadreApp, private val pan
             .add(Ui.title(context, screen.name), weight = 1f)
         content.add(header, gap = 6)
         content.add(Ui.text(context, screen.kind.about, 16f, Ui.FAINT), gap = 16)
+        screen.type.missing(app, screen)?.let { content.add(Ui.text(context, it, 18f, Ui.WARNING), gap = 16) }
         content.add(
-            form.rows(Screen.COMMON + screen.kind.fields, screen.values) { key, value ->
-                saveScreens { json -> if (json.getString("id") == screen.id) json.put(key, value) else json }
+            form.rows(screen.kind.allFields, screen.values) { key, value ->
+                app.store.update { it.change(screen.id, key, value) }
             },
             gap = 16,
         )
@@ -168,7 +169,7 @@ class SettingsPanel(context: Context, private val app: CadreApp, private val pan
         val info = DeviceInfo.read(context)
         val photos = app.photos.state
         content.add(Ui.title(context, "Infos"), gap = 16)
-        val lines = listOf(
+        val lines = listOfNotNull(
             "Android" to "${info.getString("android")} (API ${info.getInt("api")})",
             "Modèle" to info.getString("model"),
             "Processeur" to info.getString("chip"),
@@ -177,6 +178,9 @@ class SettingsPanel(context: Context, private val app: CadreApp, private val pan
             "Navigateur intégré" to info.getString("webview"),
             "Mémoire" to "${info.getInt("freeMb")} Mo libres sur ${info.getInt("ramMb")} Mo",
             "Cette appli" to "version ${info.getString("app")}, ${info.getInt("appMb")} Mo utilisés",
+            app.governor.takeIf { it.rate > 0 }?.let {
+                "Horloges en relief" to "${it.rate} images par seconde, finesse ${Math.round(it.scale * 100)} %"
+            },
             "Photos" to "${photos.index.size} ${if (photos.onCard) "sur la carte SD" else "en mémoire interne"}" +
                 when (val ignored = photos.index.unreadable) {
                     0 -> ""

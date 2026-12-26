@@ -30,12 +30,12 @@ import org.json.JSONObject
 import java.io.IOException
 
 /** Fabrique les lignes de réglage de l'écran tactile à partir de leur description. */
-class FieldForm(private val context: Context, private val app: CadreApp) {
+class FieldForm(private val context: Context, private val app: CadreApp, private val memory: MenuMemory) {
 
     /** [save] reçoit la clé et la nouvelle valeur, au format JSON. */
     fun rows(fields: List<Field>, values: Values, save: (key: String, value: Any) -> Unit): View {
         val list = Ui.column(context)
-        fields.forEach { field -> list.add(row(field, values) { save(field.key, it) }, gap = 8) }
+        fields.filter(values::shows).forEach { field -> list.add(row(field, values) { save(field.key, it) }, gap = 8) }
         return list
     }
 
@@ -44,8 +44,12 @@ class FieldForm(private val context: Context, private val app: CadreApp) {
         is Slider -> slider(field, values.int(field.key), save)
         is Choice -> {
             val current = field.options.first { it.value == values.text(field.key) }
-            line(field, current.label) {
-                pick(field.label, field.options.map { it.label }, field.options.indexOf(current)) { save(field.options[it].value) }
+            when {
+                field.isGallery -> shelf(field, current.label, Pieces.gallery(context, memory, field, current.value, save))
+                current.color != null -> shelf(field, current.label, Pieces.swatches(context, memory, field, current.value, save))
+                else -> line(field, current.label) {
+                    pick(field.label, field.options.map { it.label }, field.options.indexOf(current)) { save(field.options[it].value) }
+                }
             }
         }
         is Text -> values.text(field.key).let { text -> line(field, text.ifEmpty { "—" }) { type(field, text, field.hint, save = save) } }
@@ -71,6 +75,15 @@ class FieldForm(private val context: Context, private val app: CadreApp) {
             }
         }
         is PlaceField -> line(field, values.place(field.key).name.ifEmpty { "À choisir" }) { searchPlace(field, save) }
+    }
+
+    /** Un choix illustré : le nom et la valeur, puis la rangée d'images ou de couleurs. */
+    private fun shelf(field: Field, value: String, shelf: Shelf): View {
+        val heading = Ui.row(context).add(Ui.text(context, field.label), weight = 1f).add(Ui.text(context, value, 18f, Ui.ACCENT))
+        return Ui.column(context).add(heading, gap = 10).add(shelf).apply {
+            setPadding(Ui.dp(context, 20), Ui.dp(context, 14), Ui.dp(context, 20), Ui.dp(context, 14))
+            background = Ui.rounded(Ui.CARD, Ui.dp(context, 14).toFloat())
+        }
     }
 
     /** Ligne « nom … valeur » qui ouvre un choix quand on la touche. */
