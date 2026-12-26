@@ -7,12 +7,14 @@ Rien ici n'a encore été mesuré sur l'appareil réel. La commande `node tools/
 quelques secondes : corrige alors ce fichier.
 
 En attendant, l'appli a été essayée sur un Android 8.1 émulé, avec le même écran : photos de la carte SD, retrait de la
-carte, extinction et rallumage de la nuit, redémarrage, télécommande, flux 3D, page web, remplacement d'une fausse appli
-Frameo puis retour en arrière.
+carte, extinction et rallumage de la nuit, redémarrage, menu tactile, horloges 3D, télécommande, flux distant, page web,
+remplacement d'une fausse appli Frameo puis retour en arrière.
 
 Ce qui n'a encore jamais été vu en vrai (à rayer au fur et à mesure) :
 
 - Sur le cadre : la fluidité, l'extinction de l'écran, le Wi-Fi, et le menu exact de l'accès ADB.
+- Les horloges 3D sur une vraie puce graphique. Une fois qu'une d'elles a bougé, Réglages → Infos donne ses images par
+  seconde et sa finesse : autour de 30 ou plus, et 100 %, tout va bien.
 - Les prévisions d'Open-Meteo lues en direct. La recherche de ville a marché, mais le service refusait les prévisions à
   l'adresse partagée du cloud (quota du jour dépassé). Leur lecture est testée sur une réponse d'exemple.
 - La télécommande sur un vrai téléphone : elle n'a été essayée que sur des téléphones simulés.
@@ -36,6 +38,7 @@ utilisateurs. Le tien a sans doute le même intérieur :
 |---|---|
 | Android | 8.1 (API 27). Ta supposition, « un 8 », est donc la bonne |
 | Processeur | Rockchip RK3326, 4 cœurs Cortex-A35 à 1,5 GHz |
+| Puce graphique | Mali-G31, intégrée à ce processeur |
 | Mémoire | 1 Go, dont environ un tiers libre une fois Android démarré |
 | Écran | 1280 × 800 |
 | Navigateur intégré | WebView 106 : assez récent pour des pages modernes, mais lourd pour cette mémoire |
@@ -47,8 +50,9 @@ D'autres cadres vendus sous la marque Frameo tournent sous Android 6, 10 ou 11. 
 
 - **Mémoire** : une seule chose affichée à la fois, tout le reste est libéré. Le navigateur intégré coûte plus de 100 Mo,
   les horloges et la météo sont donc dessinées directement.
-- **Processeur graphique** : trop faible pour du three.js fluide en plein écran. D'où le
-  [rendu distant](rendu-distant.md) : un PC calcule, le cadre affiche.
+- **Puce graphique** : modeste. Les horloges 3D lui parlent sans navigateur, et seulement quand quelque chose bouge. Si elle
+  ne suit pas, l'image perd un peu de finesse plutôt que de saccader. Une page three.js, elle, serait trop lourde : c'est
+  le rôle, facultatif, du [rendu distant](rendu-distant.md).
 - **Photos** : le format HEIC des iPhone n'est lu qu'à partir d'Android 9. Sur ce cadre, il faut du JPEG.
 - **Pas de bouton « Accueil »** : l'appli ajoute un bouton « Retour au cadre » par-dessus les réglages d'Android.
 

@@ -1,6 +1,9 @@
-# Rendu distant : du three.js sur un petit cadre
+# Rendu distant : une page lourde calculée par un PC
 
-Le cadre n'a pas la puissance d'afficher de la 3D fluide. On la calcule donc ailleurs :
+**C'est facultatif.** Les horloges 3D n'en ont pas besoin : le cadre les dessine lui-même, elles sont dans le menu.
+
+Le rendu distant sert à autre chose : une page three.js déjà écrite, un tableau de bord trop lourd, une animation que le
+navigateur du cadre ne suivrait pas. Il demande un ordinateur allumé en permanence, qui calcule à la place du cadre :
 
 ```
 PC, mini-PC ou serveur                               Cadre

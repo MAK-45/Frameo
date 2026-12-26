@@ -1,24 +1,29 @@
 # Cadre
 
-Une appli libre pour cadre photo **Frameo** : tes photos lues sur la carte SD, des horloges, la météo, des pages web et
-des animations three.js. Réglable du bout du doigt ou depuis ton téléphone. **Sans root, sans compte, sans serveur
-extérieur** : tout reste chez toi.
+Une appli libre pour cadre photo **Frameo** : tes photos lues sur la carte SD, des horloges en 3D, la météo et des pages
+web. Réglable du bout du doigt ou depuis ton téléphone. **Le cadre et le téléphone, rien d'autre** : ni root, ni compte, ni
+serveur, et l'ordinateur ne sert qu'à l'installation. Tout reste chez toi.
 
-![Quatre écrans du cadre : une photo avec l'heure, la météo, l'horloge à volets et l'horloge 3D](docs/images/apercu.jpg)
+![Six écrans du cadre : horloges à volets, en blocs, à tubes Nixie et à aiguilles, une photo avec l'heure, la météo](docs/images/apercu.jpg)
 
+- **Horloges** dessinées par le cadre lui-même : cinq en 3D (volets, rouleaux, aiguilles, mur de blocs, tubes Nixie) et
+  quatre à plat. Couleur, ambiance claire ou sombre, secondes et date au choix.
 - **Photos** de la carte SD : dossiers, ordre aléatoire, rotation automatique, fondu, fond flou au lieu de bandes noires.
-- **Horloges** dessinées par le cadre : épurée, à aiguilles, à volets, en toutes lettres.
 - **Météo** sur 6 jours, sans clé ni compte.
 - **Pages web** légères, affichées par le cadre.
-- **Flux distant** : une page three.js tourne sur un PC, le cadre ne fait qu'afficher les images.
-- **Télécommande** : un QR code sur le cadre, et ton téléphone règle tout avec un aperçu en direct.
 - **Mode nuit** : écran éteint ou horloge discrète, aux heures de ton choix.
+- **Flux distant**, facultatif : les images d'une caméra, ou d'une page trop lourde pour le cadre, calculée par un PC.
+
+Touche l'écran : un menu s'ouvre par-dessus ce qui est affiché, pour passer d'un mode à l'autre. Le téléphone propose la
+même chose, avec un aperçu en direct et tous les réglages. Il suffit de scanner le QR code du cadre, sans rien installer.
+
+![Le menu du cadre par-dessus une horloge 3D, et la même horloge réglée depuis un téléphone](docs/images/menu.jpg)
 
 ## Par où commencer
 
 1. [Est-ce que mon cadre convient ?](docs/appareil.md) En bref : Android 6 ou plus, et l'accès ADB de Frameo.
 2. [Installer pas à pas](docs/installation.md), avec le retour en arrière.
-3. [Afficher du three.js depuis un PC](docs/rendu-distant.md).
+3. Facultatif : [afficher une page three.js calculée par un PC](docs/rendu-distant.md).
 
 En résumé, une fois l'accès ADB activé sur le cadre :
 
@@ -39,8 +44,8 @@ node --test tools/cadre.test.mjs
 ```
 
 [Architecture et choix techniques](docs/architecture.md). Le projet est configuré pour Claude Code : `CLAUDE.md` donne le
-contexte, et des skills guident les tâches courantes : `nouvel-ecran`, `nouvelle-horloge`, `nouvelle-scene-3d`,
-`essayer-sur-android`, `installer-cadre`.
+contexte, et des skills guident les tâches courantes : `nouvelle-horloge` (à plat ou en 3D), `nouvel-ecran`,
+`essayer-sur-android`, `installer-cadre`, et `nouvelle-scene-3d` pour le rendu sur PC.
 
 ## Idées pour la suite
 

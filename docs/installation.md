@@ -91,16 +91,24 @@ La première fois, Android peut afficher un message sur l'« affichage en plein 
 
 **Prise en main**
 
-- **Touche l'écran** : le menu s'ouvre. Choisis un écran à garder affiché, ou « Défilement » pour les voir passer.
-- **Glisse à gauche ou à droite** : photo suivante ou précédente.
-- **Réglages** : ajoute, règle et ordonne les écrans, choisis ta ville pour la météo, l'heure de la nuit…
+- **Touche l'écran** : le menu s'ouvre par-dessus ce qui est affiché. Touche un mode (Horloge, Photos, Météo…) pour le
+  garder à l'écran, ou « Défilement » pour les voir passer à tour de rôle. Les modes en gris sont encore à ajouter.
+- **Touche une seconde fois le mode choisi** : tu arrives droit dans ses réglages.
+- **Choisis ton horloge** dans la rangée d'images du menu. Le résultat apparaît aussitôt derrière.
+- **Glisse à gauche ou à droite** : photo suivante ou précédente. Sur une horloge choisie dans le menu, c'est le cadran qui
+  change.
+- **Réglages** : ordonne ou supprime des écrans, choisis ta ville pour la météo, l'heure de la nuit…
+
+Le menu se referme tout seul après 20 secondes, ou si tu touches l'image au-dessus.
 
 **Depuis ton téléphone**
 
 1. Sur le cadre, touche l'écran puis « Téléphone ». Un QR code s'affiche.
-2. Scanne-le avec l'appareil photo du téléphone, connecté au même Wi-Fi. Dès que tu choisis un écran sur le téléphone, le
-   cadre l'affiche.
-3. Dans le navigateur, menu → « Ajouter à l'écran d'accueil » : la télécommande devient une icône comme une autre.
+2. Scanne-le avec l'appareil photo du téléphone, connecté au même Wi-Fi. La page montre ce qu'affiche le cadre, puis les
+   mêmes modes que son menu.
+3. Touche « Horloge » : ses réglages apparaissent dessous (cadran, couleur, ambiance, secondes…). L'image du haut suit
+   chaque changement.
+4. Dans le navigateur, menu → « Ajouter à l'écran d'accueil » : la télécommande devient une icône comme une autre.
 
 Rien ne passe par Internet : le téléphone parle directement au cadre, et le code du QR empêche les autres appareils du
 réseau d'y toucher.
@@ -145,6 +153,8 @@ neuf : rien n'a été modifié dans son système.
 | Frameo revient après un redémarrage | Relance `installer`, puis passe à l'étape 7 |
 | « Insère une carte SD avec des photos » | Carte en FAT32 ? Photos en JPEG ? Le menu Réglages → Infos dit combien sont lues |
 | Le téléphone ne trouve pas le cadre | Même Wi-Fi ? Le réseau « invité » d'une box isole souvent les appareils |
+| Une horloge 3D saccade ou devient floue | Le cadre ne suit pas. Laisse « Mouvement » sur « Chaque minute » et les secondes éteintes, ou prends un cadran à plat. Réglages → Infos donne les images par seconde |
+| Une horloge 3D est remplacée par une horloge toute simple | Le cadre n'a pas réussi à la dessiner. `node tools/cadre.mjs journal` dit pourquoi |
 | Je suis coincé dans les réglages d'Android | Touche « ← Retour au cadre » en bas de l'écran |
 | L'appli n'affiche plus qu'une horloge | Elle a planté plusieurs fois de suite et s'est mise en sécurité. Le menu propose de reprendre, et Infos montre l'erreur |
 | Comprendre une erreur | `node tools/cadre.mjs journal`, ou l'onglet Infos sur le téléphone |
