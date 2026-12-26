@@ -17,6 +17,7 @@ import io.github.mak45.cadre.engine.Stage
 import io.github.mak45.cadre.engine.type
 import io.github.mak45.cadre.scenes.StreamScene
 import io.github.mak45.cadre.system.StartGuard
+import io.github.mak45.cadre.ui.OverlayView
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -134,6 +135,8 @@ class AppTest {
         open()
         stage.panels.openMenu()
         settle(500)
+        val overlay = (0 until stage.childCount).map(stage::getChildAt).single { it is OverlayView }
+        assertEquals("l'heure des photos ne transparaît pas sous le menu", 0f, overlay.alpha)
         Captures.save("menu-$name", width, height) { stage.draw(it) }
         for (section in listOf("screens", "display", "overlay", "night", "weather", "remote", "info")) {
             stage.panels.openSettings(section)
@@ -142,6 +145,7 @@ class AppTest {
         }
         stage.panels.back()
         assertFalse("Retour ferme les réglages", stage.panels.isOpen)
+        assertEquals(1f, overlay.alpha)
     }
 
     @Test

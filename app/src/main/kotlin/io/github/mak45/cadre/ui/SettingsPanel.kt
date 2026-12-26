@@ -178,7 +178,11 @@ class SettingsPanel(context: Context, private val app: CadreApp, private val pan
             "Mémoire" to "${info.getInt("freeMb")} Mo libres sur ${info.getInt("ramMb")} Mo",
             "Cette appli" to "version ${info.getString("app")}, ${info.getInt("appMb")} Mo utilisés",
             "Photos" to "${photos.index.size} ${if (photos.onCard) "sur la carte SD" else "en mémoire interne"}" +
-                if (photos.index.unreadable > 0) ", ${photos.index.unreadable} HEIC ignorées" else "",
+                when (val ignored = photos.index.unreadable) {
+                    0 -> ""
+                    1 -> ", 1 HEIC ignorée"
+                    else -> ", $ignored HEIC ignorées"
+                },
         )
         lines.forEach { (name, value) ->
             content.add(

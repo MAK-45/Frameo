@@ -106,6 +106,7 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
         val night = NightPolicy(config["night"], app.zone)
         val mode = if (panels.isOpen) ScreenMode.DAY else night.modeAt(now, awakeUntil)
         applyDisplay(config, mode)
+        overlay.alpha = if (panels.isOpen) 0f else 1f // sinon l'heure se devine derrière le menu
 
         val wanted = when {
             mode != ScreenMode.DAY -> Wanted(null, null, mode, app.zone.id)
