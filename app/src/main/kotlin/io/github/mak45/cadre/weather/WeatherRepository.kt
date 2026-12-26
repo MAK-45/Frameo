@@ -68,7 +68,7 @@ class WeatherRepository(private val app: CadreApp) {
                 val json = download(OpenMeteo.forecastUrl(wanted))
                 val now = System.currentTimeMillis()
                 OpenMeteo.parseForecast(wanted.name, json, now).also {
-                    file.writeText(json.put("lu", now).put("lieu", wanted.toJson()).toString())
+                    save(json.put("lu", now).put("lieu", wanted.toJson()))
                 }
             } catch (_: IOException) {
                 null
@@ -93,6 +93,13 @@ class WeatherRepository(private val app: CadreApp) {
         app.main.postDelayed(refresh, delay)
     }
 
+    /** Pour retrouver la météo dès le prochain démarrage. Sans gravité si la mémoire interne est pleine. */
+    private fun save(json: JSONObject) = try {
+        file.writeText(json.toString())
+    } catch (_: IOException) {
+        file.delete()
+    }
+
     private fun restore() {
         try {
             if (!file.exists()) return
@@ -108,6 +115,8 @@ class WeatherRepository(private val app: CadreApp) {
             }
         } catch (_: JSONException) {
             file.delete()
+        } catch (_: IOException) {
+            // Illisible : elle sera bientôt retéléchargée.
         }
     }
 
