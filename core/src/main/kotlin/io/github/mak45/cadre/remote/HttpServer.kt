@@ -33,6 +33,7 @@ class Response(val status: Int, val type: String, val body: ByteArray, val heade
 class HttpServer(private val handler: (Request) -> Response) {
     private var socket: ServerSocket? = null
     private var workers: ThreadPoolExecutor? = null
+    private var listener: Thread? = null
 
     /** Port réellement utilisé, ou 0 si le serveur est arrêté. */
     val port: Int get() = socket?.localPort ?: 0
@@ -48,15 +49,22 @@ class HttpServer(private val handler: (Request) -> Response) {
         pool.allowCoreThreadTimeOut(true)
         socket = server
         workers = pool
-        Thread({ accept(server, pool) }, "telecommande-accueil").apply { isDaemon = true }.start()
+        listener = Thread({ accept(server, pool) }, "telecommande-accueil").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     @Synchronized
     fun stop() {
         socket?.close()
+        // Le port n'est vraiment libre qu'une fois ce thread sorti de accept(). Sans cette attente, une télécommande
+        // éteinte puis rallumée pourrait changer de port, et le lien gardé sur le téléphone ne marcherait plus.
+        listener?.join(1_000)
         workers?.shutdownNow()
         socket = null
         workers = null
+        listener = null
     }
 
     private fun bind(firstPort: Int, attempts: Int): ServerSocket {
