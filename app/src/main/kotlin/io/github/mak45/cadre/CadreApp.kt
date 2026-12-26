@@ -14,6 +14,7 @@ import io.github.mak45.cadre.remote.RemoteService
 import io.github.mak45.cadre.shape.FrameGovernor
 import io.github.mak45.cadre.system.CrashLog
 import io.github.mak45.cadre.system.StartGuard
+import io.github.mak45.cadre.trains.TrainRepository
 import io.github.mak45.cadre.weather.WeatherRepository
 import java.io.File
 import java.util.TimeZone
@@ -34,6 +35,8 @@ class CadreApp : Application() {
     lateinit var photos: PhotoLibrary
         private set
     lateinit var weather: WeatherRepository
+        private set
+    lateinit var trains: TrainRepository
         private set
     lateinit var remote: RemoteService
         private set
@@ -66,6 +69,7 @@ class CadreApp : Application() {
         store = ConfigStore(File(filesDir, "reglages.json"), schema, defaultConfig())
         photos = PhotoLibrary(this).also { it.start() }
         weather = WeatherRepository(this).also { it.start() }
+        trains = TrainRepository(this)
         remote = RemoteService(this).also { it.start() }
     }
 

@@ -11,7 +11,11 @@ import io.github.mak45.cadre.clock.ClockFace
 import io.github.mak45.cadre.clock.ClockTime
 import io.github.mak45.cadre.clock.Look
 import io.github.mak45.cadre.photos.PhotoDecoder
+import io.github.mak45.cadre.scenes.TrainsView
 import io.github.mak45.cadre.scenes.WeatherView
+import io.github.mak45.cadre.trains.Timetable
+import io.github.mak45.cadre.trains.Train
+import io.github.mak45.cadre.trains.Trouble
 import io.github.mak45.cadre.ui.OverlayView
 import io.github.mak45.cadre.weather.Sky
 import io.github.mak45.cadre.weather.WeatherIcon
@@ -27,6 +31,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.time.Instant
 import java.util.Calendar
 
 /** Dessine ce que le cadre affiche, avec le vrai moteur graphique et la vraie police d'Android. */
@@ -62,6 +67,38 @@ class ScreenshotTest {
             Captures.save("meteo-${if (hours) "complete" else "jours"}-paysage", view)
             Captures.save("meteo-${if (hours) "complete" else "jours"}-portrait", view, 800, 1280)
         }
+    }
+
+    @Test
+    fun `les trains, dans toutes les situations`() {
+        val now = Instant.parse("2026-12-26T13:34:00Z").toEpochMilli()
+        val stops = SAMPLE_STOPS
+        fun save(name: String, vararg trains: Train, trouble: Trouble? = null, at: Long = now, from: String = "Argenteuil") {
+            val timetable = if (trains.isEmpty() && trouble != null) null else Timetable(now, trains.toList())
+            val view = TrainsView(app, from, "Paris Saint-Lazare").apply { show(timetable, trouble, at) }
+            Captures.save("trains-$name-paysage", view)
+            Captures.save("trains-$name-portrait", view, 800, 1280)
+        }
+        fun train(minutes: Int, stops: List<String> = emptyList()) = sampleTrain(now, minutes, stops)
+        val usual = arrayOf(train(2, stops), train(3), train(17, stops), train(19), train(33, stops), train(47, stops), train(49))
+
+        save("non-direct", *usual)
+        save("direct", train(4), train(16, stops), train(18), train(32, stops))
+        save(
+            "retards", sampleTrain(now, 4, isCancelled = true), sampleTrain(now, 7, stops, late = 3), sampleTrain(now, 18, announcedLate = true),
+            sampleTrain(now, 31, stops, platform = ""), sampleTrain(now, 33, late = 52),
+        )
+        save("sans-voie", sampleTrain(now, 15, stops.reversed(), platform = ""), sampleTrain(now, 26, platform = ""), train(30, stops))
+        save("a-quai", sampleTrain(now, 0, isAtPlatform = true), train(2, stops))
+        save("a-l-approche", train(0), train(0, stops))
+        save("sans-nouvelles", *usual, trouble = Trouble.OFFLINE, at = now + 25 * 60_000)
+        save("au-retour", *usual, at = now + 25 * 60_000)
+        save("au-retour-le-soir", *usual, at = now + 300 * 60_000)
+        save("supprimes", sampleTrain(now, 4, isCancelled = true), sampleTrain(now, 9, stops, isCancelled = true))
+        save("aucun")
+        save("bloque", trouble = Trouble.ROBOT)
+        val far = listOf("Éragny - Neuville", "Conflans-Sainte-Honorine", "Herblay", "La Frette - Montigny", "Cormeilles-en-Parisis") + stops
+        save("noms-longs", train(12, far), train(42, far.take(2)), from = "Saint-Ouen-l'Aumône Quartier de l'Église")
     }
 
     @Test

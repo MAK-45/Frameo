@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import android.view.View.MeasureSpec
+import io.github.mak45.cadre.trains.Train
 import io.github.mak45.cadre.weather.DayForecast
 import io.github.mak45.cadre.weather.HourForecast
 import io.github.mak45.cadre.weather.Sky
@@ -39,3 +40,18 @@ internal fun sampleWeather(fetchedAt: Long = System.currentTimeMillis()): Weathe
         days = List(6) { DayForecast("2026-12-${25 + it}", -7 + it, -2 + it * 2, days[it], 20) },
     )
 }
+
+/** Un train Argenteuil → Paris Saint-Lazare qui part dans [minutes] après [now], sans arrêt si [stops] est vide. */
+internal fun sampleTrain(
+    now: Long, minutes: Int, stops: List<String> = emptyList(), late: Int = 0, announcedLate: Boolean = false,
+    isCancelled: Boolean = false, isAtPlatform: Boolean = false, platform: String = if (stops.isEmpty()) "22" else "25",
+): Train {
+    val planned = now + minutes * 60_000L + 5_000
+    val expected = planned + late * 60_000L
+    val mission = if (stops.isEmpty()) "PUCA" else "PAPE"
+    val arrival = expected + if (stops.isEmpty()) 10 * 60_000L else 17 * 60_000L
+    return Train(mission, platform, planned, expected, arrival, stops, announcedLate, isCancelled, isAtPlatform)
+}
+
+/** Les arrêts d'un omnibus entre Argenteuil et Paris. */
+internal val SAMPLE_STOPS = listOf("Le Stade", "Colombes", "Bois-Colombes", "Asnières-sur-Seine")

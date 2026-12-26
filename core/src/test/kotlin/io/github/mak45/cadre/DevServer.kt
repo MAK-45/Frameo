@@ -7,11 +7,13 @@ import io.github.mak45.cadre.config.GROUPS
 import io.github.mak45.cadre.config.Option
 import io.github.mak45.cadre.config.Schema
 import io.github.mak45.cadre.config.ScreenKind
+import io.github.mak45.cadre.config.Text
 import io.github.mak45.cadre.config.Toggle
 import io.github.mak45.cadre.config.Url
 import io.github.mak45.cadre.config.defaultConfig
 import io.github.mak45.cadre.remote.HttpServer
 import io.github.mak45.cadre.remote.RemoteApi
+import io.github.mak45.cadre.trains.IdfMobilites
 import java.io.File
 
 /**
@@ -70,6 +72,18 @@ private val demoSchema = Schema(
         ScreenKind(
             "weather", "Météo", "Temps actuel, prochaines heures et prochains jours.", emptyList(),
             icon = "M7.5 19 A4 4 0 0 1 7.2 11 A5.5 5.5 0 0 1 17.6 11.8 A3.7 3.7 0 0 1 17.3 19 Z",
+        ),
+        ScreenKind(
+            "trains", "Trains", "Les prochains trains de la ligne J entre deux gares, en temps réel.",
+            listOf(
+                Choice("from", "Gare de départ", IdfMobilites.STATIONS, IdfMobilites.ARGENTEUIL),
+                Choice("to", "Gare d'arrivée", IdfMobilites.STATIONS, IdfMobilites.PARIS_SAINT_LAZARE),
+                Text(
+                    "key", "Clé Île-de-France Mobilités", hint = "Colle ta clé",
+                    help = "Gratuite, sur prim.iledefrance-mobilites.fr : « Mes jetons d'authentification », onglet API.",
+                ),
+            ),
+            icon = "M9 3 L15 3 A4 4 0 0 1 19 7 L19 14 A3 3 0 0 1 16 17 L8 17 A3 3 0 0 1 5 14 L5 7 A4 4 0 0 1 9 3 Z M5 11 L19 11 M8.5 17 L6 21 M15.5 17 L18 21",
         ),
         ScreenKind(
             "web", "Page web", "Une page affichée par le cadre lui-même.",
