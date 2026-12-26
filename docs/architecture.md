@@ -6,9 +6,10 @@
  Carte SD ─────► PhotoLibrary ─┐
  Open-Meteo ───► WeatherRepository ─┤
                                     ├──► Stage ──► une seule Scene à l'écran
- Écran tactile ► Panels ───► ConfigStore ─┘        (photos, horloge, météo, page web, flux)
+ Écran tactile ► Panels ───► ConfigStore ─┘        (photos, horloge, météo, trains, page web, flux)
                                  ▲
  Téléphone ──► HttpServer ► RemoteApi        PC : renderer/ ──images──► StreamScene
+                         Île-de-France Mobilités ► TrainRepository ───► TrainsScene
 ```
 
 - **`ConfigStore`** garde tous les réglages dans un fichier JSON. Toute modification, d'où qu'elle vienne, passe par
@@ -53,6 +54,11 @@ pas de sens avec les autres.
 et une image perdue ne gâche pas les suivantes. Le prix est un débit plus élevé qu'une vraie vidéo. Un flux H.264, que le
 processeur vidéo du cadre décoderait seul, serait l'étape suivante si 15 images par seconde ne suffisent plus.
 
+**Les trains, en une demande pour toute la ligne.** Île-de-France Mobilités a aussi un service par gare, mais il ne dit pas
+où les trains s'arrêtent ensuite : impossible d'y voir lesquels sont directs. Celui de la ligne entière le dit, en 400 Ko
+réduits à 40 sur le réseau. Contrairement à la météo, rien n'est demandé tant que l'écran n'est pas affiché : la clé n'a
+droit qu'à 1 000 demandes par jour. L'aller et le retour se servent de la même réponse.
+
 **`targetSdk 28`.** À partir de 29, Android interdit de lire librement la carte SD. L'appli ne passe pas par le Play Store :
 rien n'oblige à monter plus haut.
 
@@ -91,7 +97,8 @@ Mémoire totale de l'appli, mesurée sur un Android 8.1 émulé :
 - **Photo illisible ou coupée** pendant la copie : sautée.
 - **Coupure de courant** : les réglages sont écrits à côté puis renommés. Un fichier abîmé est mis de côté.
 - **Heure** : le cadre n'a pas de pile. Quand il récupère l'heure sur Internet, tout est recalculé.
-- **Réseau** : la météo, les pages et les flux réessaient tout seuls, de plus en plus rarement.
+- **Réseau** : la météo, les trains, les pages et les flux réessaient tout seuls, de plus en plus rarement. Un horaire de
+  train qui date reste affiché, avec l'heure à laquelle il a été reçu.
 
 ## Télécommande
 

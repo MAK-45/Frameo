@@ -1,8 +1,8 @@
 # Cadre
 
-Une appli libre pour cadre photo **Frameo** : tes photos lues sur la carte SD, des horloges en 3D, la météo et des pages
-web. Réglable du bout du doigt ou depuis ton téléphone. **Le cadre et le téléphone, rien d'autre** : ni root, ni compte, ni
-serveur, et l'ordinateur ne sert qu'à l'installation. Tout reste chez toi.
+Une appli libre pour cadre photo **Frameo** : tes photos lues sur la carte SD, des horloges en 3D, la météo, tes prochains
+trains et des pages web. Réglable du bout du doigt ou depuis ton téléphone. **Le cadre et le téléphone, rien d'autre** : ni
+root, ni compte, ni serveur, et l'ordinateur ne sert qu'à l'installation. Tout reste chez toi.
 
 ![Six écrans du cadre : horloges à volets, en blocs, à tubes Nixie et à aiguilles, une photo avec l'heure, la météo](docs/images/apercu.jpg)
 
@@ -10,6 +10,8 @@ serveur, et l'ordinateur ne sert qu'à l'installation. Tout reste chez toi.
   quatre à plat. Couleur, ambiance claire ou sombre, secondes et date au choix.
 - **Photos** de la carte SD : dossiers, ordre aléatoire, rotation automatique, fondu, fond flou au lieu de bandes noires.
 - **Météo** sur 6 jours, sans clé ni compte.
+- **Trains** de la ligne J en temps réel : les minutes avant le prochain, « Direct » ou « Non direct », la voie et le retard.
+  Le seul écran qui demande une clé, gratuite : [comment l'obtenir](docs/installation.md#afficher-tes-prochains-trains).
 - **Pages web** légères, affichées par le cadre.
 - **Mode nuit** : écran éteint ou horloge discrète, aux heures de ton choix.
 - **Flux distant**, facultatif : les images d'une caméra, ou d'une page trop lourde pour le cadre, calculée par un PC.
@@ -18,6 +20,8 @@ Touche l'écran : un menu s'ouvre par-dessus ce qui est affiché, pour passer d'
 même chose, avec un aperçu en direct et tous les réglages. Il suffit de scanner le QR code du cadre, sans rien installer.
 
 ![Le menu du cadre par-dessus une horloge 3D, et la même horloge réglée depuis un téléphone](docs/images/menu.jpg)
+
+![L'écran Trains : le prochain part dans 4 minutes et n'est pas direct, le suivant l'est ; à droite, la page du téléphone](docs/images/trains.jpg)
 
 ## Par où commencer
 

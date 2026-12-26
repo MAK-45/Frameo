@@ -91,7 +91,7 @@ La première fois, Android peut afficher un message sur l'« affichage en plein 
 
 **Prise en main**
 
-- **Touche l'écran** : le menu s'ouvre par-dessus ce qui est affiché. Touche un mode (Horloge, Photos, Météo…) pour le
+- **Touche l'écran** : le menu s'ouvre par-dessus ce qui est affiché. Touche un mode (Horloge, Photos, Trains…) pour le
   garder à l'écran, ou « Défilement » pour les voir passer à tour de rôle. Les modes en gris sont encore à ajouter.
 - **Touche une seconde fois le mode choisi** : tu arrives droit dans ses réglages.
 - **Choisis ton horloge** dans la rangée d'images du menu. Le résultat apparaît aussitôt derrière.
@@ -110,8 +110,8 @@ Le menu se referme tout seul après 20 secondes, ou si tu touches l'image au-des
    chaque changement.
 4. Dans le navigateur, menu → « Ajouter à l'écran d'accueil » : la télécommande devient une icône comme une autre.
 
-Rien ne passe par Internet : le téléphone parle directement au cadre, et le code du QR empêche les autres appareils du
-réseau d'y toucher.
+La télécommande ne passe pas par Internet : le téléphone parle directement au cadre, et le code du QR empêche les autres
+appareils du réseau d'y toucher.
 
 Profites-en pour demander à ta box une **adresse fixe** pour le cadre (réglage « bail DHCP statique ») : l'icône du
 téléphone restera valable.
@@ -128,6 +128,31 @@ node tools/cadre.mjs remplacer
 Frameo est désactivée, pas supprimée. **Le Wi-Fi qu'elle avait enregistré peut disparaître avec elle** : garde le mot de
 passe sous la main. Si c'est le cas, la commande ouvre les réglages Wi-Fi sur le cadre. Attends qu'elle soit terminée
 avant de débrancher quoi que ce soit.
+
+## Afficher tes prochains trains
+
+L'écran « Trains » donne en temps réel les prochains départs de la ligne J entre deux gares, et dit pour chacun s'il est
+direct. Les horaires viennent d'Île-de-France Mobilités, qui demande une clé gratuite.
+
+1. Crée un compte sur [prim.iledefrance-mobilites.fr](https://prim.iledefrance-mobilites.fr), puis ouvre
+   « Mes jetons d'authentification », onglet « API », et « Générer mon jeton ».
+2. **Copie-le aussitôt** : il ne s'affiche en entier qu'une fois. En générer un autre annule le premier.
+3. Sur la page du téléphone, touche « Trains » et colle-le dans « Clé Île-de-France Mobilités ». Les trains apparaissent.
+
+Au départ, le trajet est Argenteuil → Paris Saint-Lazare. Toutes les gares de la ligne J sont proposées dans les réglages.
+Pour le retour, ajoute un second écran « Trains » avec les gares inversées, et donne-lui un nom : inutile d'y recoller la clé.
+
+- **Direct** : aucun arrêt entre tes deux gares. Sinon, les arrêts sont écrits sous le trajet.
+- **Les minutes** sont arrondies vers le bas : mieux vaut attendre un peu que rater le train. L'heure est celle des gares,
+  même si l'horloge du cadre est décalée.
+- **La liste s'arrête à une heure** : au-delà, tous les trains ne sont pas encore annoncés.
+
+| Le cadre écrit | |
+|---|---|
+| « refuse ta clé » | Colle-la à nouveau. Si tu en as généré une autre depuis, seule la dernière marche |
+| « déjà servi à toutes les demandes » | 1 000 par jour et par clé. Le cadre en fait une par minute, seulement quand les trains sont à l'écran, et ralentit de lui-même s'il en reste peu : une autre appli se sert sans doute de la même clé |
+| « prend le cadre pour un robot » | Le pare-feu d'Île-de-France Mobilités bloque le cadre, pas ta clé. Écris-leur à contact-prim@iledefrance-mobilites.fr. Le cadre réessaie toutes les 10 minutes |
+| « Sans nouvelles depuis… » | Internet ou le service est en panne. Les derniers horaires reçus restent affichés |
 
 ## Mettre à jour
 

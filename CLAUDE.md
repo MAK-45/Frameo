@@ -1,8 +1,8 @@
 # Cadre
 
 Appli libre qui remplace celle de Frameo sur un cadre photo Android bas de gamme : photos de la carte SD, horloges à plat
-et en 3D, météo, pages web, flux d'images. Réglable sur l'écran tactile ou depuis un téléphone. Sans root, sans compte,
-sans serveur extérieur.
+et en 3D, météo, prochains trains, pages web, flux d'images. Réglable sur l'écran tactile ou depuis un téléphone. Sans root,
+sans compte, sans serveur extérieur.
 
 **Le cadre et le téléphone, rien entre les deux** : c'est le but du projet. Une nouvelle fonction doit marcher sans PC allumé
 ni page à héberger, et apparaître dans le menu qui s'ouvre quand on touche l'écran.
@@ -29,8 +29,8 @@ le flux, la veille ou l'installation, essaie sur un Android 8.1 émulé : skill 
 ## Où se trouve quoi
 
 - `core/` : logique pure, sans Android, donc testée sur le PC. Réglages (`config/`), défilement et nuit (`engine/`),
-  serveur de la télécommande (`remote/`), lecture du flux (`stream/`), Open-Meteo (`weather/`), formes en relief, ressorts et
-  pictogrammes (`shape/`).
+  serveur de la télécommande (`remote/`), lecture du flux (`stream/`), Open-Meteo (`weather/`), Île-de-France Mobilités
+  (`trains/`), formes en relief, ressorts et pictogrammes (`shape/`).
 - `app/` : l'appli. `engine/Stage.kt` décide de ce qui est affiché, `scenes/` contient un fichier par type d'écran,
   `clock/` un fichier par cadran (`ClockFace` à plat, `SolidFace` en 3D), `gl/` la lumière et la caméra de la 3D, `ui/` le
   menu et les réglages tactiles, `assets/remote/` la page du téléphone et les vignettes des cadrans.
@@ -54,7 +54,8 @@ minSdk 23, targetSdk 28 volontaire (accès direct à la carte SD). Détails et i
   formulaire à la main.
 - **La 3D passe par `gl/`, pas par three.js.** Mesuré : dans le navigateur intégré, three.js prend dix fois plus de mémoire et
   de processeur (`docs/architecture.md`). Rien n'est dessiné tant que rien ne bouge.
-- **Aucun service tiers**, sauf Open-Meteo pour la météo. Rien ne doit sortir du réseau local sans être demandé.
+- **Aucun service tiers**, sauf Open-Meteo pour la météo et Île-de-France Mobilités pour les trains. Rien ne doit sortir du
+  réseau local sans être demandé.
 - **Le dépôt est public.** Jamais de photo personnelle, d'adresse IP réelle, de code de télécommande ni de clé.
 
 ## Pièges connus
@@ -69,6 +70,9 @@ minSdk 23, targetSdk 28 volontaire (accès direct à la carte SD). Détails et i
 - `StreamPlayer` coupe après 30 s sans image. Le serveur de rendu répète donc la dernière toutes les 10 s.
 - La puce graphique du cadre calcule les couleurs avec une dizaine de bits, celle d'un PC non : un `mediump` trop juste ne se
   voit que sur le cadre. Garde des valeurs proches de 1 dans les programmes de `gl/`.
+- Île-de-France Mobilités : 1 000 demandes par jour et par clé, d'où une seule réponse partagée entre les écrans. Depuis le
+  cloud, son pare-feu répond 403 en `text/html` à la signature d'Android, mais pas à `curl` : c'est `Trouble.ROBOT`, à ne pas
+  contourner en déguisant l'appli. Essaie avec une réponse enregistrée, servie par un petit serveur local.
 - Un temps cumulé dans un `Float` perd sa précision en quelques jours, et l'horloge tourne des mois : ramène-le à zéro à un
   moment où cela ne se voit pas (`Camera`, `BlocksFace`).
 - La couleur, la taille et les polices des cadrans dépendent de la vraie police Roboto d'Android : juge-les sur une
