@@ -29,6 +29,9 @@ class Weather(
     val days: List<DayForecast>,
 )
 
+/** « −3° », avec un vrai signe moins : le trait d'union est trop court pour se lire de loin. */
+fun degrees(temperature: Int): String = if (temperature < 0) "−${-temperature}°" else "$temperature°"
+
 /** Adresses et réponses d'Open-Meteo (gratuit, sans clé ni compte). */
 object OpenMeteo {
     fun forecastUrl(place: Place): String = String.format(

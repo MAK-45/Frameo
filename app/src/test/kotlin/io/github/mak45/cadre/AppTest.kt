@@ -11,6 +11,7 @@ import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import io.github.mak45.cadre.engine.SCREEN_TYPES
 import io.github.mak45.cadre.engine.ScreenMode
 import io.github.mak45.cadre.engine.Stage
+import io.github.mak45.cadre.engine.type
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -46,7 +47,11 @@ class AppTest {
     private var controller: ActivityController<MainActivity>? = null
 
     @Before
-    fun allowPhotos() = shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+    fun prepare() {
+        clockAt(18, 7)
+        shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        app.photos.rescan()
+    }
 
     @After
     fun close() {
@@ -90,6 +95,13 @@ class AppTest {
     }
 
     @Test
+    fun `l'acces aux photos refuse est explique`() {
+        shadowOf(app).denyPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
+        val photos = app.store.current.screens.first { it.kind.id == "photos" }
+        assertTrue(photos.type.missing(app, photos)!!.startsWith("L'accès aux photos est refusé"))
+    }
+
+    @Test
     fun `chaque type d'ecran s'ouvre et se ferme`() {
         app.weather.latest = sampleWeather()
         open()
@@ -104,16 +116,22 @@ class AppTest {
     }
 
     @Test
-    fun `tous les menus s'affichent`() {
+    fun `tous les menus s'affichent`() = showMenus("paysage", 1280, 800)
+
+    @Test
+    @Config(sdk = [27], qualifiers = "w800dp-h1280dp-port-mdpi")
+    fun `tous les menus s'affichent en portrait`() = showMenus("portrait", 800, 1280)
+
+    private fun showMenus(name: String, width: Int, height: Int) {
         app.weather.latest = sampleWeather()
         open()
         stage.panels.openMenu()
         settle(500)
-        Captures.save("menu") { stage.draw(it) }
+        Captures.save("menu-$name", width, height) { stage.draw(it) }
         for (section in listOf("screens", "display", "overlay", "night", "weather", "remote", "info")) {
             stage.panels.openSettings(section)
             settle(500)
-            Captures.save("reglages-$section") { stage.draw(it) }
+            Captures.save("reglages-$section-$name", width, height) { stage.draw(it) }
         }
         stage.panels.back()
         assertFalse("Retour ferme les réglages", stage.panels.isOpen)

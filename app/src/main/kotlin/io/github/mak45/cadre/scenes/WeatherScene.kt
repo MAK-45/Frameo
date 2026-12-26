@@ -18,6 +18,7 @@ import io.github.mak45.cadre.weather.DayForecast
 import io.github.mak45.cadre.weather.HourForecast
 import io.github.mak45.cadre.weather.Weather
 import io.github.mak45.cadre.weather.WeatherIcon
+import io.github.mak45.cadre.weather.degrees
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -66,7 +67,8 @@ class WeatherView(context: Context, private val showHours: Boolean) : View(conte
     private val text = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val thin = Typeface.create("sans-serif-thin", Typeface.NORMAL)
     private val light = Typeface.create("sans-serif-light", Typeface.NORMAL)
-    private val dayName = SimpleDateFormat("EEE", Locale.FRANCE)
+    private val shortDay = SimpleDateFormat("EEE", Locale.FRANCE)
+    private val fullDay = SimpleDateFormat("EEEE", Locale.FRANCE)
     private val dayDate = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT)
 
     override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) {
@@ -78,64 +80,94 @@ class WeatherView(context: Context, private val showHours: Boolean) : View(conte
     override fun onDraw(canvas: Canvas) {
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), background)
         val weather = weather ?: return
+        if (height > width) drawPortrait(canvas, weather) else drawLandscape(canvas, weather)
+    }
+
+    private fun drawLandscape(canvas: Canvas, weather: Weather) {
         val w = width.toFloat()
         val h = height.toFloat()
-        val unit = minOf(w, h)
-        val margin = unit * 0.075f
-        val portrait = h > w
+        val margin = h * MARGIN
+        drawNow(canvas, weather, h)
+        drawDetails(canvas, weather, w - margin, margin + h * 0.075f, h, Paint.Align.RIGHT)
 
-        drawNow(canvas, weather, w, margin, unit)
-        val nowBottom = margin + unit * 0.36f
-        val rowHeight = (h - nowBottom - margin * 0.6f) / if (showHours) 2 else 1
+        val top = margin + h * 0.36f
+        val rowHeight = (h - top - margin * 0.6f) / if (showHours) 2 else 1
+        if (showHours) drawHours(canvas, weather.hours.take(8), top + rowHeight / 2, rowHeight * 0.78f)
+        val days = weather.days.take(MAX_DAYS)
+        val y = top + rowHeight * if (showHours) 1.5f else 0.5f
+        columns(days.size) { i, x, columnWidth -> drawDay(canvas, days[i], i == 0, x, y, columnWidth, rowHeight * 0.84f) }
+    }
+
+    /** Plus haut que large : les détails passent sous la température, et les jours deviennent une liste. */
+    private fun drawPortrait(canvas: Canvas, weather: Weather) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val margin = w * MARGIN
+        drawNow(canvas, weather, w)
+        drawDetails(canvas, weather, margin, margin + w * 0.42f, w * 1.1f, Paint.Align.LEFT)
+
+        var top = margin + w * 0.63f
         if (showHours) {
-            val count = if (portrait) 6 else 8
-            val step = if (portrait) 2 else 1
-            val hours = weather.hours.filterIndexed { i, _ -> i % step == 0 }.take(count)
-            columns(hours.size, w, margin) { i, x, columnWidth ->
-                drawHour(canvas, hours[i], i == 0, x, nowBottom + rowHeight / 2, columnWidth, rowHeight * 0.78f)
-            }
+            val rowHeight = w * 0.25f
+            // Une heure sur deux : la largeur ne permet que six colonnes.
+            drawHours(canvas, weather.hours.filterIndexed { i, _ -> i % 2 == 0 }.take(6), top + rowHeight / 2, rowHeight)
+            top += rowHeight + margin
         }
-        val days = weather.days.take(6)
-        val daysY = nowBottom + rowHeight * if (showHours) 1.5f else 0.5f
-        columns(days.size, w, margin) { i, x, columnWidth ->
-            drawDay(canvas, days[i], i == 0, x, daysY, columnWidth, rowHeight * 0.84f)
-        }
+        val days = weather.days.take(MAX_DAYS)
+        val lineHeight = (h - margin - top) / days.size.coerceAtLeast(1)
+        days.forEachIndexed { i, day -> drawDayLine(canvas, day, i == 0, top + lineHeight * (i + 0.5f), lineHeight) }
     }
 
-    private fun drawNow(canvas: Canvas, weather: Weather, w: Float, margin: Float, unit: Float) {
+    /** [unit] : petit côté de l'écran, auquel toutes les tailles se rapportent. */
+    private fun drawNow(canvas: Canvas, weather: Weather, unit: Float) {
         val iconSize = unit * 0.3f
-        val centerY = margin + unit * 0.15f
-        icon.draw(canvas, weather.sky, weather.isDay, margin + iconSize / 2, centerY, iconSize)
-
-        write(canvas, "${weather.temperature}°", margin + iconSize * 1.18f, centerY + unit * 0.085f, unit * 0.26f, thin)
-        val right = w - margin
-        write(canvas, weather.place, right, centerY - unit * 0.075f, unit * 0.062f, light, align = Paint.Align.RIGHT)
-        write(canvas, weather.description, right, centerY + unit * 0.005f, unit * 0.05f, light, ACCENT, Paint.Align.RIGHT)
-        write(
-            canvas, "Ressenti ${weather.feelsLike}°  ·  Vent ${weather.wind} km/h  ·  Humidité ${weather.humidity} %",
-            right, centerY + unit * 0.075f, unit * 0.032f, light, FAINT, Paint.Align.RIGHT,
-        )
+        val left = unit * MARGIN
+        val centerY = left + iconSize / 2
+        icon.draw(canvas, weather.sky, weather.isDay, left + iconSize / 2, centerY, iconSize)
+        write(canvas, degrees(weather.temperature), left + iconSize * 1.18f, centerY + unit * 0.085f, unit * 0.26f, thin)
     }
 
-    private fun drawHour(canvas: Canvas, hour: HourForecast, isNow: Boolean, x: Float, y: Float, width: Float, height: Float) {
-        val size = minOf(width * 0.62f, height * 0.44f)
-        val label = if (isNow) "Maint." else "${hour.hour} h"
-        write(canvas, label, x, y - height * 0.36f, height * 0.13f, light, FAINT, Paint.Align.CENTER)
-        icon.draw(canvas, hour.sky, hour.isDay, x, y - height * 0.03f, size)
-        write(canvas, "${hour.temperature}°", x, y + height * 0.4f, height * 0.17f, light, align = Paint.Align.CENTER)
+    private fun drawDetails(canvas: Canvas, weather: Weather, x: Float, y: Float, unit: Float, align: Paint.Align) {
+        write(canvas, weather.place, x, y, unit * 0.062f, light, align = align)
+        write(canvas, weather.description, x, y + unit * 0.08f, unit * 0.05f, light, ACCENT, align)
+        val details = "Ressenti ${degrees(weather.feelsLike)}  ·  Vent ${weather.wind} km/h  ·  Humidité ${weather.humidity} %"
+        write(canvas, details, x, y + unit * 0.15f, unit * 0.032f, light, FAINT, align)
     }
+
+    private fun drawHours(canvas: Canvas, hours: List<HourForecast>, y: Float, height: Float) =
+        columns(hours.size) { i, x, columnWidth ->
+            val hour = hours[i]
+            val label = if (i == 0) "Maint." else "${hour.hour} h"
+            write(canvas, label, x, y - height * 0.36f, height * 0.13f, light, FAINT, Paint.Align.CENTER)
+            icon.draw(canvas, hour.sky, hour.isDay, x, y - height * 0.03f, minOf(columnWidth * 0.62f, height * 0.44f))
+            write(canvas, degrees(hour.temperature), x, y + height * 0.4f, height * 0.17f, light, align = Paint.Align.CENTER)
+        }
 
     private fun drawDay(canvas: Canvas, day: DayForecast, isToday: Boolean, x: Float, y: Float, width: Float, height: Float) {
-        val size = minOf(width * 0.6f, height * 0.4f)
-        val label = if (isToday) "Auj." else dayName.format(dayDate.parse(day.date)!!).trimEnd('.').replaceFirstChar { it.uppercase() }
+        val label = if (isToday) "Auj." else nameOf(day, shortDay)
         write(canvas, label, x, y - height * 0.36f, height * 0.13f, light, FAINT, Paint.Align.CENTER)
-        icon.draw(canvas, day.sky, isDay = true, x, y - height * 0.06f, size)
-        write(canvas, "${day.high}°", x, y + height * 0.31f, height * 0.17f, light, align = Paint.Align.CENTER)
-        write(canvas, "${day.low}°", x, y + height * 0.47f, height * 0.12f, light, FAINT, Paint.Align.CENTER)
+        icon.draw(canvas, day.sky, isDay = true, x, y - height * 0.06f, minOf(width * 0.6f, height * 0.4f))
+        write(canvas, degrees(day.high), x, y + height * 0.31f, height * 0.17f, light, align = Paint.Align.CENTER)
+        write(canvas, degrees(day.low), x, y + height * 0.47f, height * 0.12f, light, FAINT, Paint.Align.CENTER)
     }
 
-    private inline fun columns(count: Int, w: Float, margin: Float, draw: (index: Int, x: Float, width: Float) -> Unit) {
-        val columnWidth = (w - 2 * margin) / count.coerceAtLeast(1)
+    private fun drawDayLine(canvas: Canvas, day: DayForecast, isToday: Boolean, y: Float, height: Float) {
+        val margin = width * MARGIN
+        val size = minOf(height * 0.42f, width * 0.058f)
+        val baseline = y + size * 0.35f
+        val right = width - margin
+        write(canvas, if (isToday) "Aujourd'hui" else nameOf(day, fullDay), margin, baseline, size, light)
+        icon.draw(canvas, day.sky, isDay = true, width * 0.56f, y, minOf(height * 0.8f, width * 0.13f))
+        write(canvas, degrees(day.high), right - size * 2.6f, baseline, size, light, align = Paint.Align.RIGHT)
+        write(canvas, degrees(day.low), right, baseline, size, light, FAINT, Paint.Align.RIGHT)
+    }
+
+    private fun nameOf(day: DayForecast, format: SimpleDateFormat) =
+        format.format(dayDate.parse(day.date)!!).trimEnd('.').replaceFirstChar { it.uppercase() }
+
+    private inline fun columns(count: Int, draw: (index: Int, x: Float, width: Float) -> Unit) {
+        val margin = minOf(width, height) * MARGIN
+        val columnWidth = (width - 2 * margin) / count.coerceAtLeast(1)
         for (i in 0 until count) draw(i, margin + columnWidth * (i + 0.5f), columnWidth)
     }
 
@@ -151,6 +183,8 @@ class WeatherView(context: Context, private val showHours: Boolean) : View(conte
     }
 
     private companion object {
+        const val MARGIN = 0.075f
+        const val MAX_DAYS = 6
         val ACCENT = Color.rgb(0xFF, 0xB4, 0x54)
         val FAINT = Color.argb(150, 255, 255, 255)
     }

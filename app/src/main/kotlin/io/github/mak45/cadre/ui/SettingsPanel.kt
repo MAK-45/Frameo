@@ -34,7 +34,7 @@ class SettingsPanel(context: Context, private val app: CadreApp, private val pan
 
     init {
         orientation = HORIZONTAL
-        setBackgroundColor(Color.argb(0xF7, 0x0E, 0x11, 0x16))
+        setBackgroundColor(Ui.BACKGROUND) // opaque : rien à redessiner derrière
         isClickable = true
         val menuScroll = ScrollView(context).apply { addView(menu) }
         menu.setPadding(dp(16), dp(20), dp(8), dp(20))
@@ -48,7 +48,7 @@ class SettingsPanel(context: Context, private val app: CadreApp, private val pan
         val position = scroll.scrollY
         menu.removeAllViews()
         val sections = listOf("screens" to "Écrans") + app.schema.groups.map { it.id to it.label } + ("info" to "Infos")
-        sections.forEach { (id, label) ->
+        sections.forEachIndexed { i, (id, label) ->
             menu.add(
                 Ui.text(context, label, 19f, if (id == section) Ui.ACCENT else Ui.INK).apply {
                     gravity = Gravity.CENTER_VERTICAL
@@ -57,10 +57,10 @@ class SettingsPanel(context: Context, private val app: CadreApp, private val pan
                     background = Ui.pressable(if (id == section) Ui.CARD else Color.TRANSPARENT, dp(14).toFloat())
                     setOnClickListener { show(id) }
                 },
-                gap = 4,
+                gap = if (i == sections.lastIndex) 16 else 4,
             )
         }
-        menu.add(Ui.button(context, "Fermer") { panels.close() }.apply { translationY = dp(8).toFloat() })
+        menu.add(Ui.button(context, "Fermer") { panels.close() })
 
         val content = Ui.column(context).apply { setPadding(dp(16), dp(24), dp(28), dp(28)) }
         when (section) {
@@ -136,19 +136,15 @@ class SettingsPanel(context: Context, private val app: CadreApp, private val pan
                 background = Ui.pressable(Ui.CARD, dp(14).toFloat())
                 setOnClickListener { editing = screen.id; scroll.scrollTo(0, 0); rebuild() }
             }.add(names, gap = 12, weight = 1f)
-            if (i > 0) {
-                row.add(Ui.button(context, "↑") { move(i, i - 1) }.apply { contentDescription = "Monter" })
-            }
-            if (i < screens.lastIndex) {
-                row.add(Ui.button(context, "↓") { move(i, i + 1) }.apply { contentDescription = "Descendre" })
-            }
+            if (i > 0) row.add(Ui.symbol(context, "↑", "Monter") { move(i, i - 1) })
+            if (i < screens.lastIndex) row.add(Ui.symbol(context, "↓", "Descendre") { move(i, i + 1) })
             content.add(row, gap = 8)
         }
         content.add(leftAligned(Ui.button(context, "Ajouter un écran", primary = true) { addScreen() }).apply { setPadding(0, dp(8), 0, 0) })
     }
 
     private fun buildScreen(content: LinearLayout, screen: Screen) {
-        val header = Ui.row(context).add(Ui.button(context, "‹") { back() }.apply { contentDescription = "Retour" }, gap = 16)
+        val header = Ui.row(context).add(Ui.symbol(context, "‹", "Retour") { back() }, gap = 16)
             .add(Ui.title(context, screen.name), weight = 1f)
         content.add(header, gap = 6)
         content.add(Ui.text(context, screen.kind.about, 16f, Ui.FAINT), gap = 16)

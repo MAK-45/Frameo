@@ -49,6 +49,7 @@ private fun missingPhotos(app: CadreApp, screen: Screen): String? {
     val folder = screen.values.text("folder")
     return when {
         state.index.hasPhotosIn(state.root, folder) -> null
+        !app.photos.isAllowed() -> "L'accès aux photos est refusé. Pour l'accorder : Infos → Réglages d'Android → Applications → Cadre."
         state.scanning -> "Lecture des photos…"
         state.index.size > 0 -> "Aucune photo dans le dossier « $folder »."
         state.index.unreadable > 0 -> "Les photos de la carte sont au format HEIC, illisible ici. Convertis-les en JPEG."

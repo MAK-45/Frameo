@@ -52,8 +52,12 @@ class PhotoLibrary(private val app: CadreApp) {
         listeners -= listener
     }
 
+    /** Accordé par `tools/cadre.mjs installer`, ou par la question posée au premier démarrage. */
+    fun isAllowed(): Boolean =
+        app.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
     fun rescan() {
-        if (app.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) return
+        if (!isAllowed()) return
         app.disk.execute {
             val card = cardRoot()
             val root = card ?: internalFolder()

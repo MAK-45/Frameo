@@ -3,7 +3,6 @@ package io.github.mak45.cadre
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.os.Bundle
 import android.view.View
 import io.github.mak45.cadre.engine.Stage
@@ -22,9 +21,7 @@ class MainActivity : Activity() {
         stage = Stage(this, app)
         setContentView(stage)
         app.remote.display = stage
-        if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), 1)
-        }
+        if (!app.photos.isAllowed()) requestPermissions(arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE), 1)
     }
 
     override fun onStart() {

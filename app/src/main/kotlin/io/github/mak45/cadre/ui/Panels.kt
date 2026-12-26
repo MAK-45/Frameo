@@ -84,7 +84,7 @@ class Panels(context: Context, private val app: CadreApp, private val stage: Sta
         }
 
         val screens = Ui.row(context)
-        screens.add(chip("Défilement", config.pinned.isEmpty(), "") , gap = 10)
+        screens.add(chip("Défilement", config.pinned.isEmpty(), ""), gap = 10)
         config.screens.forEach { screens.add(chip(it.name, config.pinned == it.id, it.id), gap = 10) }
         sheet.add(HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
@@ -92,9 +92,9 @@ class Panels(context: Context, private val app: CadreApp, private val stage: Sta
         }, gap = 16)
 
         val controls = Ui.row(context)
-        controls.add(Ui.button(context, "‹") { stage.next(-1) }.apply { contentDescription = "Précédent" }, gap = 8)
+        controls.add(Ui.symbol(context, "‹", "Précédent") { stage.next(-1) }, gap = 8)
         controls.add(Ui.button(context, if (stage.paused) "Reprendre" else "Pause") { stage.setPaused(!stage.paused); openMenu() }, gap = 8)
-        controls.add(Ui.button(context, "›") { stage.next(1) }.apply { contentDescription = "Suivant" }, gap = 20)
+        controls.add(Ui.symbol(context, "›", "Suivant") { stage.next(1) }, gap = 20)
         val brightness = app.schema.groups.first { it.id == "display" }.fields.first { it.key == "brightness" } as Slider
         controls.add(Ui.text(context, "Luminosité", 16f, Ui.FAINT), gap = 4)
         controls.add(

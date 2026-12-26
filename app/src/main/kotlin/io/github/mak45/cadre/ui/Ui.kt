@@ -17,7 +17,7 @@ import android.widget.TextView
 
 /** Couleurs et petits éléments communs aux menus du cadre. Vues Android simples : rien à charger, rien à mesurer. */
 object Ui {
-    val PANEL = Color.rgb(0x15, 0x19, 0x21)
+    val BACKGROUND = Color.rgb(0x0E, 0x11, 0x16)
     val CARD = Color.rgb(0x20, 0x26, 0x30)
     val INK = Color.rgb(0xF2, 0xF4, 0xF7)
     val FAINT = Color.rgb(0x9A, 0xA4, 0xB2)
@@ -54,6 +54,15 @@ object Ui {
             setPadding(dp(context, 22), 0, dp(context, 22), 0)
             background = pressable(if (primary) ACCENT else CARD, dp(context, 28).toFloat())
             setOnClickListener { action() }
+        }
+
+    /** Bouton réduit à un symbole ; [description] est lue par les outils d'accessibilité. */
+    fun symbol(context: Context, symbol: String, description: String, action: () -> Unit) =
+        button(context, symbol, action = action).apply {
+            textSize = 28f
+            includeFontPadding = false
+            setPadding(0, 0, 0, dp(context, 4))
+            contentDescription = description
         }
 
     fun row(context: Context) = LinearLayout(context).apply {

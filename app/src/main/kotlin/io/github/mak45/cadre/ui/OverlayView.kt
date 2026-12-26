@@ -9,6 +9,7 @@ import android.view.View
 import io.github.mak45.cadre.CadreApp
 import io.github.mak45.cadre.clock.ClockView
 import io.github.mak45.cadre.weather.WeatherIcon
+import io.github.mak45.cadre.weather.degrees
 import java.util.Calendar
 
 /** Heure et météo en petit dans un coin des photos. Redessiné une fois par minute. */
@@ -58,7 +59,7 @@ class OverlayView(context: Context, private val app: CadreApp) : View(context) {
 
         if (showClock) {
             val zone = app.zone
-            val now = Calendar.getInstance(zone)
+            val now = Calendar.getInstance(zone).apply { timeInMillis = System.currentTimeMillis() }
             y += timeSize * 0.8f
             canvas.drawText("%d:%02d".format(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE)), x, y, time)
             y += lineSize * 1.5f
@@ -66,7 +67,7 @@ class OverlayView(context: Context, private val app: CadreApp) : View(context) {
             y += lineSize * 0.2f
         }
         if (weather != null) {
-            val label = "${weather.temperature}°  ${weather.description}"
+            val label = "${degrees(weather.temperature)}  ${weather.description}"
             val iconSize = lineSize * 1.5f
             y += lineSize * 1.3f
             val textX = if (right) x else x + iconSize * 1.25f
