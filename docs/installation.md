@@ -68,8 +68,8 @@ quoi vérifier.
 
 ## 5. Récupérer l'appli
 
-Le plus simple : sur la page GitHub du dépôt, onglet **Actions**, ouvre la dernière exécution réussie de « Build »,
-télécharge `cadre-apk` en bas de page, et place le fichier `cadre.apk` à la racine du dépôt.
+Le plus simple : connecte-toi à GitHub, puis sur la page du dépôt, onglet **Actions**, ouvre la dernière exécution réussie
+de « Build ». Télécharge `cadre-apk` en bas de page, décompresse-le, et place `cadre.apk` à la racine du dépôt.
 
 Pour la compiler toi-même, il faut un JDK 17 ou plus et le SDK Android, que
 [Android Studio](https://developer.android.com/studio) installe pour toi :
@@ -87,6 +87,8 @@ node tools/cadre.mjs installer
 La commande note d'abord l'état d'origine du cadre, puis installe l'appli, en fait l'écran d'accueil, et vérifie qu'elle
 tourne. Débranche ensuite le câble USB et redémarre le cadre : l'appli doit se lancer toute seule.
 
+La première fois, Android peut afficher un message sur l'« affichage en plein écran » : touche OK, il ne reviendra pas.
+
 **Prise en main**
 
 - **Touche l'écran** : le menu s'ouvre. Choisis un écran à garder affiché, ou « Défilement » pour les voir passer.
@@ -96,7 +98,8 @@ tourne. Débranche ensuite le câble USB et redémarre le cadre : l'appli doit s
 **Depuis ton téléphone**
 
 1. Sur le cadre, touche l'écran puis « Téléphone ». Un QR code s'affiche.
-2. Scanne-le avec l'appareil photo du téléphone, connecté au même Wi-Fi.
+2. Scanne-le avec l'appareil photo du téléphone, connecté au même Wi-Fi. Dès que tu choisis un écran sur le téléphone, le
+   cadre l'affiche.
 3. Dans le navigateur, menu → « Ajouter à l'écran d'accueil » : la télécommande devient une icône comme une autre.
 
 Rien ne passe par Internet : le téléphone parle directement au cadre, et le code du QR empêche les autres appareils du

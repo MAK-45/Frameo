@@ -30,11 +30,12 @@ internal object Captures {
 }
 
 internal fun sampleWeather(fetchedAt: Long = System.currentTimeMillis()): Weather {
-    val skies = listOf(Sky.PARTLY_CLOUDY, Sky.CLOUDY, Sky.RAIN, Sky.DRIZZLE, Sky.CLEAR, Sky.SNOW, Sky.STORM, Sky.FOG)
+    val hours = listOf(Sky.PARTLY_CLOUDY, Sky.PARTLY_CLOUDY, Sky.CLOUDY, Sky.SNOW, Sky.SNOW, Sky.CLOUDY, Sky.FOG, Sky.CLEAR)
+    val days = listOf(Sky.PARTLY_CLOUDY, Sky.SNOW, Sky.CLOUDY, Sky.CLEAR, Sky.RAIN, Sky.STORM)
     return Weather(
         place = "Saint-Étienne", fetchedAt = fetchedAt, temperature = -3, feelsLike = -7, humidity = 81, wind = 14,
         sky = Sky.PARTLY_CLOUDY, description = "Partiellement nuageux", isDay = true,
-        hours = List(24) { HourForecast((15 + it) % 24, 4 - it / 2, skies[it % skies.size], it in 0..3 || it > 16, 10) },
-        days = List(6) { DayForecast("2026-12-${25 + it}", -6 + it, 3 + it * 2, skies[it], 20) },
+        hours = List(24) { HourForecast((15 + it) % 24, -3 - it / 3, hours[it % hours.size], it in 0..2 || it > 17, 10) },
+        days = List(6) { DayForecast("2026-12-${25 + it}", -7 + it, -2 + it * 2, days[it], 20) },
     )
 }

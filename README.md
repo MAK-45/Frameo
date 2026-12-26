@@ -4,6 +4,8 @@ Une appli libre pour cadre photo **Frameo** : tes photos lues sur la carte SD, d
 des animations three.js. Réglable du bout du doigt ou depuis ton téléphone. **Sans root, sans compte, sans serveur
 extérieur** : tout reste chez toi.
 
+![Quatre écrans du cadre : une photo avec l'heure, la météo, l'horloge à volets et l'horloge 3D](docs/images/apercu.jpg)
+
 - **Photos** de la carte SD : dossiers, ordre aléatoire, rotation automatique, fondu, fond flou au lieu de bandes noires.
 - **Horloges** dessinées par le cadre : épurée, à aiguilles, à volets, en toutes lettres.
 - **Météo** sur 6 jours, sans clé ni compte.
@@ -37,8 +39,8 @@ node --test tools/cadre.test.mjs
 ```
 
 [Architecture et choix techniques](docs/architecture.md). Le projet est configuré pour Claude Code : `CLAUDE.md` donne le
-contexte, et des skills guident les ajouts courants : `nouvel-ecran`, `nouvelle-horloge`, `nouvelle-scene-3d`,
-`installer-cadre`.
+contexte, et des skills guident les tâches courantes : `nouvel-ecran`, `nouvelle-horloge`, `nouvelle-scene-3d`,
+`essayer-sur-android`, `installer-cadre`.
 
 ## Idées pour la suite
 

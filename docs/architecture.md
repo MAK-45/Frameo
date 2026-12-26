@@ -39,17 +39,21 @@ rien n'oblige à monter plus haut.
 
 ## Mémoire
 
-| | |
-|---|---|
-| Photos | Deux images à la taille de l'écran, 4 Mo chacune, réutilisées sans fin. La photo d'origine n'est jamais chargée entière |
-| Flux distant | Trois tampons compressés et une image, réutilisés. Une image en retard est sautée |
-| Page web | Détruite dès qu'on quitte l'écran. Si Android la tue faute de mémoire, l'appli survit et le dit |
-| Horloges, météo | Dessinées au trait, aucune image. Redessinées une fois par minute |
+Mémoire totale de l'appli, mesurée sur un Android 8.1 émulé :
+
+| Écran | Mesure | |
+|---|---|---|
+| Horloges | 15 Mo | Dessinées au trait, aucune image. Redessinées une fois par minute. La météo suit le même principe |
+| Photos | 24 Mo | Deux images à la taille de l'écran, réutilisées sans fin. La photo d'origine n'est jamais chargée entière |
+| Flux distant | 22 Mo | Trois tampons compressés et une image, réutilisés. Une image en retard est sautée |
+| Page web | environ 150 Mo | Navigateur compris. Détruite dès qu'on quitte l'écran, mais l'appli garde ensuite une trentaine de Mo de plus. Si Android tue la page faute de mémoire, l'appli survit et le dit |
 
 ## Robustesse
 
+- **Plantage** : l'erreur est notée, visible dans « Infos », et l'appli redémarre aussitôt.
 - **Plantages répétés** : après 4 démarrages en 3 minutes, `StartGuard` passe en mode sans échec. Seule une horloge
   s'affiche, le menu et la télécommande restent accessibles pour retirer l'écran fautif.
+- **Photo illisible ou coupée** pendant la copie : sautée.
 - **Coupure de courant** : les réglages sont écrits à côté puis renommés. Un fichier abîmé est mis de côté.
 - **Heure** : le cadre n'a pas de pile. Quand il récupère l'heure sur Internet, tout est recalculé.
 - **Réseau** : la météo, les pages et les flux réessaient tout seuls, de plus en plus rarement.

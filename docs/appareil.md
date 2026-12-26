@@ -6,6 +6,11 @@ ordinaire peut devenir l'écran d'accueil d'Android.
 Rien ici n'a encore été mesuré sur l'appareil réel. La commande `node tools/cadre.mjs identifier` lèvera les doutes en
 quelques secondes : corrige alors ce fichier.
 
+En attendant, l'appli a été essayée sur un Android 8.1 émulé, avec le même écran : photos de la carte SD, retrait de la
+carte, extinction et rallumage de la nuit, redémarrage, télécommande, flux 3D, page web, remplacement d'une fausse appli
+Frameo puis retour en arrière. Restent à voir sur le vrai cadre : la fluidité, l'extinction de l'écran, le Wi-Fi, et le
+menu exact de l'accès ADB.
+
 ## Confirmé par l'étiquette et la boîte
 
 | | |
