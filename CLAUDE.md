@@ -17,7 +17,8 @@ node --test tools/cadre.test.mjs   # outil ADB, sur un cadre simulé
 ```
 
 Pour un changement visible, ne te contente pas des tests : regarde le résultat. Les captures d'écran des horloges, de la
-météo et des menus sont produites par les tests dans `app/build/captures/`.
+météo et des menus sont produites par les tests dans `app/build/captures/`. Pour le démarrage, la carte SD, le flux, la
+veille ou l'installation, essaie sur un Android 8.1 émulé : skill `essayer-sur-android`.
 
 ## Où se trouve quoi
 
@@ -26,7 +27,7 @@ météo et des menus sont produites par les tests dans `app/build/captures/`.
 - `app/` : l'appli. `engine/Stage.kt` décide de ce qui est affiché, `scenes/` contient un fichier par type d'écran,
   `clock/` un fichier par cadran, `ui/` les menus tactiles, `assets/remote/` la page du téléphone.
 - `renderer/` : serveur Node à lancer sur un PC. Chromium y fait tourner des pages three.js, le cadre reçoit des images.
-- `tools/cadre.mjs` : installation par ADB.
+- `tools/` : `cadre.mjs` installe par ADB, `emulateur.mjs` lance un Android 8.1 émulé.
 - `docs/` : tutoriel, matériel, architecture, rendu distant.
 
 ## Matériel visé
@@ -52,6 +53,8 @@ minSdk 23, targetSdk 28 volontaire (accès direct à la carte SD). Détails et i
 - Une valeur de réglage invalide est ignorée et l'ancienne reste : `Field.parse` renvoie `null`, sans lever d'erreur.
 - `pm disable-user` n'est écrit sur le disque qu'après 10 s. Redémarrer avant l'annule.
 - Désactiver Frameo peut supprimer le Wi-Fi que Frameo avait enregistré.
+- Si l'écran d'accueil plante, Android oublie son choix et redemande lequel utiliser : `CrashLog` note l'erreur et quitte
+  donc l'appli sans le lui signaler.
 - `StreamPlayer` coupe après 30 s sans image. Le serveur de rendu répète donc la dernière toutes les 10 s.
 - La couleur, la taille et les polices des cadrans dépendent de la vraie police Roboto d'Android : juge-les sur une
   capture, pas sur le code.

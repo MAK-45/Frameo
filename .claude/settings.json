@@ -16,6 +16,7 @@
       "Bash(node tools/cadre.mjs identifier)",
       "Bash(node tools/cadre.mjs capture *)",
       "Bash(node tools/cadre.mjs memoire)",
+      "Bash(node tools/emulateur.mjs *)",
       "Bash(adb devices)",
       "Bash(adb logcat *)",
       "Bash(adb shell getprop *)",

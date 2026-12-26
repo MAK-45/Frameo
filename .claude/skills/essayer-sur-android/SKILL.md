@@ -1,0 +1,29 @@
+---
+name: essayer-sur-android
+description: Essaie l'appli sur un Android 8.1 émulé, avec carte SD virtuelle, touches et captures d'écran. À utiliser après un changement que les tests ne voient pas bien (démarrage, carte SD, flux, veille, installation) ou pour voir l'appli tourner sans le cadre.
+---
+
+# Essayer sur un vrai Android 8.1
+
+Les tests simulent Android. L'émulateur, lui, a trouvé des plantages qu'ils avaient laissés passer.
+
+```bash
+export ANDROID_HOME=/opt/android-sdk ANDROID_SERIAL=emulator-5580   # adapte le dossier du SDK
+node tools/emulateur.mjs demarrer                                  # 2 min sans accélération, à lancer en arrière-plan
+./gradlew assembleRelease && node tools/cadre.mjs installer --serie emulator-5580
+node tools/emulateur.mjs carte <dossier de photos>                 # jamais de vraies photos de famille
+node tools/emulateur.mjs toucher "Réglages"                        # sans texte : liste ce qui est affiché
+node tools/cadre.mjs capture /tmp/ecran.png --serie emulator-5580  # puis regarde l'image
+node tools/emulateur.mjs arreter
+```
+
+- **Ouvrir le menu** : `adb shell input tap 640 300`. Il se referme seul après 12 s.
+- **Télécommande** : `adb forward tcp:18081 tcp:8080`, puis `http://127.0.0.1:18081`. Le code est dans le menu « Téléphone ».
+- **Flux ou page web d'ici** : depuis l'émulateur, cet ordinateur s'appelle `10.0.2.2`.
+- **Plantage** : `adb logcat -b crash -d`.
+- **Nuit** : règle un début et une fin à quelques minutes, puis surveille `adb shell dumpsys power | grep "Display Power"`.
+- **Redémarrage** : `adb reboot`. L'appli doit revenir seule.
+- Mets un `timeout` devant chaque commande `adb` : elle attend indéfiniment si l'émulateur s'est arrêté.
+
+Ce qu'il ne dit pas : la vitesse (il est bien plus lent que le cadre), le Wi-Fi, et les particularités du fabricant.
+Il a aussi plus de mémoire, environ 1,5 Go : compare l'appli à elle-même avec `node tools/cadre.mjs memoire`.
