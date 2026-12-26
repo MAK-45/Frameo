@@ -1,0 +1,16 @@
+{
+  "name": "cadre-renderer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Fait tourner des pages web dans Chromium et les envoie en images au cadre.",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/main.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "playwright-core": "1.66.1",
+    "three": "0.188.0"
+  }
+}
