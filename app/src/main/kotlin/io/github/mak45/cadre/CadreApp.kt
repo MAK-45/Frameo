@@ -51,9 +51,11 @@ class CadreApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        CrashLog.install(this)
+        var guarded = false
+        CrashLog.install(this) { guarded && !safeMode }
         val guard = StartGuard(File(filesDir, "demarrages"))
         safeMode = guard.registerStart(System.currentTimeMillis())
+        guarded = true
         main.postDelayed(guard::clear, StartGuard.WINDOW_MS)
         if (safeMode) main.postDelayed(::leaveSafeMode, SAFE_MODE_RETRY_MS)
 

@@ -1,6 +1,7 @@
 package io.github.mak45.cadre.system
 
 import java.io.File
+import java.io.IOException
 
 /**
  * Détecte les redémarrages en boucle.
@@ -26,7 +27,11 @@ class StartGuard(private val file: File) {
     private fun read(): List<Long> =
         if (file.exists()) file.readText().lines().mapNotNull { it.toLongOrNull() } else emptyList()
 
-    private fun write(starts: List<Long>) = file.writeText(starts.joinToString("\n"))
+    private fun write(starts: List<Long>) = try {
+        file.writeText(starts.joinToString("\n"))
+    } catch (_: IOException) {
+        // Mémoire interne pleine : mieux vaut démarrer sans cette protection que ne pas démarrer.
+    }
 
     companion object {
         const val LIMIT = 4

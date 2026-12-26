@@ -4,6 +4,7 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.security.SecureRandom
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -55,13 +56,20 @@ class ConfigStore(private val file: File, private val schema: Schema, defaults: 
         return config.merge(JSONObject().put("remote", JSONObject().put("pin", pin.toString())))
     }
 
-    /** Écrit à côté puis renomme : une coupure de courant ne peut pas laisser un fichier à moitié écrit. */
+    /**
+     * Écrit à côté puis renomme : une coupure de courant ne peut pas laisser un fichier à moitié écrit.
+     * Si la mémoire interne est pleine, les nouveaux réglages valent seulement jusqu'au prochain redémarrage.
+     */
     private fun save(config: Config) {
         val temporary = File(file.path + ".tmp")
-        FileOutputStream(temporary).use {
-            it.write(config.toJson().toString(2).toByteArray())
-            it.fd.sync()
+        try {
+            FileOutputStream(temporary).use {
+                it.write(config.toJson().toString(2).toByteArray())
+                it.fd.sync()
+            }
+            temporary.renameTo(file)
+        } catch (_: IOException) {
+            temporary.delete()
         }
-        temporary.renameTo(file)
     }
 }

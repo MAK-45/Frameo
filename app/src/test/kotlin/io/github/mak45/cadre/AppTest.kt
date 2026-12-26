@@ -6,12 +6,14 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Environment
 import android.os.Looper
+import android.os.Process
 import android.os.SystemClock
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import io.github.mak45.cadre.engine.SCREEN_TYPES
 import io.github.mak45.cadre.engine.ScreenMode
 import io.github.mak45.cadre.engine.Stage
 import io.github.mak45.cadre.engine.type
+import io.github.mak45.cadre.system.StartGuard
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -29,6 +31,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowProcess
 import java.io.File
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
@@ -58,6 +61,7 @@ class AppTest {
         controller?.pause()?.stop()?.destroy()
         app.store.update(JSONObject("""{"remote":{"enabled":false}}"""))
         app.network.submit {}.get()
+        assertEquals("aucune erreur, même sur un thread secondaire", "", crashReport())
     }
 
     @Test
@@ -190,6 +194,35 @@ class AppTest {
         assertNotNull(app.remote.state())
     }
 
+    @Test
+    fun `apres un plantage l'appli note l'erreur et se relance sans deranger Android`() {
+        val handler = Thread.getDefaultUncaughtExceptionHandler()!!
+        handler.uncaughtException(Thread.currentThread(), IllegalStateException("essai"))
+        assertTrue(ShadowProcess.wasKilled(Process.myPid()))
+        assertTrue("essai" in crashReport())
+        crashFile().delete()
+    }
+
+    @Test
+    fun `si meme le mode sans echec plante, Android reprend la main`() {
+        configure("""{"remote":{"enabled":false}}""") // un seul serveur à la fois
+        val now = clockAt(18, 7)
+        File(app.filesDir, "demarrages").writeText(List(StartGuard.LIMIT) { now }.joinToString("\n"))
+        var told: Throwable? = null
+        val original = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, error -> told = error }
+        app.onCreate()
+        assertTrue(app.safeMode)
+        Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(Thread.currentThread(), IllegalStateException("essai"))
+        assertEquals("essai", told?.message)
+        assertFalse(ShadowProcess.wasKilled(Process.myPid()))
+        Thread.setDefaultUncaughtExceptionHandler(original)
+        crashFile().delete()
+    }
+
+    private fun crashFile() = File(app.filesDir, "derniere-erreur.txt")
+    private fun crashReport() = crashFile().let { if (it.exists()) it.readText() else "" }
+
     private fun open() {
         controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         settle(2_000)
@@ -205,9 +238,12 @@ class AppTest {
         }
     }
 
-    private fun clockAt(hour: Int, minute: Int) {
+    /** Règle l'heure simulée, et la renvoie : dans ce fichier, `System.currentTimeMillis()` donne l'heure réelle. */
+    private fun clockAt(hour: Int, minute: Int): Long {
         val paris = java.util.TimeZone.getTimeZone("Europe/Paris")
-        SystemClock.setCurrentTimeMillis(Calendar.getInstance(paris).apply { set(2026, Calendar.DECEMBER, 25, hour, minute, 0) }.timeInMillis)
+        val time = Calendar.getInstance(paris).apply { set(2026, Calendar.DECEMBER, 25, hour, minute, 0) }.timeInMillis
+        SystemClock.setCurrentTimeMillis(time)
+        return time
     }
 
     private fun activity(): Activity = controller!!.get()
