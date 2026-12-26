@@ -13,6 +13,16 @@ sealed class Field(val key: String, val label: String, val help: String) {
     abstract val kind: String
     abstract val default: Any
 
+    /** Quand montrer ce réglage. Null : toujours. */
+    var condition: Condition? = null
+        private set
+
+    /** Ne montre ce réglage que si le choix [key] vaut l'une de [values]. Sa valeur est gardée même s'il est caché. */
+    fun onlyIf(key: String, values: List<String>): Field {
+        condition = Condition(key, values)
+        return this
+    }
+
     /** Lit une valeur reçue (fichier, téléphone). Renvoie null si elle est invalide ; ne lève jamais d'erreur. */
     abstract fun parse(raw: Any?): Any?
 
@@ -24,14 +34,25 @@ sealed class Field(val key: String, val label: String, val help: String) {
         .put("label", label)
         .put("help", help)
         .put("default", toJson(default))
+        .put("onlyIf", condition?.let { JSONObject().put("key", it.key).put("values", JSONArray(it.values)) })
 }
+
+class Condition(val key: String, val values: List<String>)
 
 class Toggle(key: String, label: String, override val default: Boolean, help: String = "") : Field(key, label, help) {
     override val kind = "toggle"
     override fun parse(raw: Any?): Any? = raw as? Boolean
 }
 
-class Option(val value: String, val label: String)
+/**
+ * Une réponse possible à un [Choice]. Avec une [image] (un fichier de `assets/remote/`), le choix devient une galerie ;
+ * avec une [color], une rangée de pastilles.
+ */
+class Option(val value: String, val label: String, val image: String = "", val color: Int? = null) {
+    fun describe(): JSONObject = JSONObject().put("value", value).put("label", label)
+        .put("image", image.ifEmpty { null })
+        .put("color", color?.let { "#%06X".format(it and 0xFFFFFF) })
+}
 
 class Choice(
     key: String,
@@ -42,17 +63,19 @@ class Choice(
 ) : Field(key, label, help) {
     override val kind = "choice"
 
+    val isGallery: Boolean get() = options.any { it.image.isNotEmpty() }
+
+    /** L'option qui suit [value] (1) ou la précède (-1), en boucle. */
+    fun neighbor(value: String, direction: Int): Option =
+        options[(options.indexOfFirst { it.value == value } + direction + options.size) % options.size]
+
     override fun parse(raw: Any?): Any? {
         val text = raw?.toString()
         return options.firstOrNull { it.value == text }?.value
     }
 
-    override fun describe(): JSONObject = super.describe().put(
-        "options",
-        JSONArray().also { list ->
-            options.forEach { list.put(JSONObject().put("value", it.value).put("label", it.label)) }
-        },
-    )
+    override fun describe(): JSONObject =
+        super.describe().put("options", JSONArray().also { list -> options.forEach { list.put(it.describe()) } })
 }
 
 class Slider(

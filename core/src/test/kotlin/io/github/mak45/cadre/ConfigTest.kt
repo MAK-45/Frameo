@@ -1,13 +1,16 @@
 package io.github.mak45.cadre
 
+import io.github.mak45.cadre.config.Choice
 import io.github.mak45.cadre.config.Config
 import io.github.mak45.cadre.config.ConfigStore
 import io.github.mak45.cadre.config.GROUPS
+import io.github.mak45.cadre.config.Option
 import io.github.mak45.cadre.config.Schema
 import io.github.mak45.cadre.config.ScreenKind
 import io.github.mak45.cadre.config.Time
 import io.github.mak45.cadre.config.Toggle
 import io.github.mak45.cadre.config.Url
+import io.github.mak45.cadre.config.Values
 import io.github.mak45.cadre.config.defaultConfig
 import org.json.JSONArray
 import org.json.JSONObject
@@ -85,6 +88,15 @@ class ConfigTest {
     }
 
     @Test
+    fun `une valeur absente d'un ecran connu garde la sienne`() {
+        val before = config.merge(json("""{"screens":[{"type":"web","id":"web-1","url":"http://nas:3000"},{"type":"clock","id":"clock-1"}]}"""))
+        val after = before.merge(json("""{"screens":[{"type":"web","id":"web-1","name":"Maison"},{"type":"clock","id":"clock-1"}]}"""))
+        assertEquals("Maison", after.screens.first().name)
+        assertEquals("http://nas:3000", after.screens.first().values.text("url"))
+        assertEquals("60", before.merge(config.toJson()).screen("clock-1")!!.values.text("seconds"))
+    }
+
+    @Test
     fun `le nombre d'ecrans est limite`() {
         val many = JSONArray().also { list -> repeat(50) { list.put(json("""{"type":"clock"}""")) } }
         val screens = config.merge(JSONObject().put("screens", many)).screens
@@ -131,6 +143,73 @@ class ConfigTest {
     }
 
     @Test
+    fun `un reglage cache garde sa valeur et revient avec sa condition`() {
+        val mood = Toggle("dark", "Sombre", true).onlyIf("face", listOf("solid"))
+        val fields = listOf(faces, mood)
+        val solid = Values(fields, json("""{"face":"solid","dark":false}"""))
+        assertTrue(solid.shows(mood) && solid.shows(faces))
+        val flat = solid.merge(json("""{"face":"flat"}"""))
+        assertFalse(flat.shows(mood))
+        assertFalse("sa valeur est gardée", flat.on("dark"))
+    }
+
+    @Test
+    fun `une condition impossible est refusee des le lancement`() {
+        for ((key, value) in listOf("visage" to "solid", "face" to "solide")) {
+            val fields = listOf(faces, Toggle("dark", "Sombre", true).onlyIf(key, listOf(value)))
+            val error = assertThrows(IllegalArgumentException::class.java) { ScreenKind("clock", "Horloge", "", fields) }
+            assertTrue(error.message, "dark" in error.message!!)
+        }
+    }
+
+    @Test
+    fun `une galerie se parcourt en boucle`() {
+        val kind = ScreenKind("clock", "Horloge", "", listOf(Toggle("date", "Date", true), faces))
+        assertSame(faces, kind.gallery)
+        assertEquals("solid", faces.neighbor("flat", 1).value)
+        assertEquals("flat", faces.neighbor("solid", 1).value)
+        assertEquals("solid", faces.neighbor("flat", -1).value)
+        assertNull("un choix sans image n'est pas une galerie", testSchema.kind("web")!!.gallery)
+    }
+
+    @Test
+    fun `le telephone recoit images, couleurs, conditions et pictogrammes`() {
+        val color = Choice("color", "Couleur", listOf(Option("amber", "Ambre", color = 0xFFFFB454.toInt())), "amber")
+        val fields = listOf(faces, color.onlyIf("face", listOf("solid")))
+        val described = Schema(GROUPS, listOf(ScreenKind("clock", "Horloge", "", fields, icon = "M0 0 L1 1"))).describe()
+        val clock = described.getJSONArray("screenTypes").getJSONObject(0)
+        assertEquals("M0 0 L1 1", clock.getString("icon"))
+        val settings = clock.getJSONArray("fields").let { list -> List(list.length()) { list.getJSONObject(it) } }
+        val face = settings.first { it.getString("key") == "face" }.getJSONArray("options").getJSONObject(1)
+        assertEquals("relief.jpg", face.getString("image"))
+        assertFalse(face.has("color"))
+        val amber = settings.first { it.getString("key") == "color" }
+        assertEquals("#FFB454", amber.getJSONArray("options").getJSONObject(0).getString("color"))
+        assertEquals("face", amber.getJSONObject("onlyIf").getString("key"))
+        assertEquals("""["solid"]""", amber.getJSONObject("onlyIf").getJSONArray("values").toString())
+    }
+
+    @Test
+    fun `changer un reglage d'un ecran laisse les autres en place`() {
+        val store = store(File(folder.root, "reglages.json"))
+        store.update { it.change("clock-1", "name", "Salon") }
+        assertEquals(listOf("Photos", "Salon", "Météo"), store.current.screens.map { it.name })
+        assertEquals("60", store.current.screen("clock-1")!!.values.text("seconds"))
+        val before = store.current
+        assertSame("un écran disparu entre-temps ne change rien", before, store.update { it.change("clock-9", "name", "?") })
+    }
+
+    @Test
+    fun `un ecran ajoute depuis le menu est affiche aussitot`() {
+        val added = config.merge(config.add("web"))
+        assertEquals("web-1", added.pinned)
+        assertEquals("web", added.screens.last().kind.id)
+        assertEquals("clock-2", config.merge(config.add("clock")).pinned)
+        val full = config.merge(JSONObject().put("screens", JSONArray().also { list -> repeat(50) { list.put(json("""{"type":"clock"}""")) } }))
+        assertSame("liste pleine : rien ne change", full, full.merge(full.add("web")))
+    }
+
+    @Test
     fun `les reglages survivent a un redemarrage`() {
         val file = File(folder.root, "reglages.json")
         val pin = store(file).run {
@@ -165,6 +244,8 @@ class ConfigTest {
         assertNull("une modification sans effet ne réveille personne", seen)
     }
 
+    private val faces = Choice("face", "Cadran", listOf(Option("flat", "Plat", "plat.jpg"), Option("solid", "Relief", "relief.jpg")), "flat")
+
     private fun store(file: File) = ConfigStore(file, testSchema, defaultConfig())
 }
 
@@ -174,9 +255,9 @@ internal fun json(text: String) = JSONObject(text)
 internal val testSchema = Schema(
     GROUPS,
     listOf(
-        io.github.mak45.cadre.config.ScreenKind("photos", "Photos", "", emptyList()),
-        io.github.mak45.cadre.config.ScreenKind("clock", "Horloge", "", emptyList()),
-        io.github.mak45.cadre.config.ScreenKind("weather", "Météo", "", emptyList()),
-        io.github.mak45.cadre.config.ScreenKind("web", "Page web", "", listOf(Url("url", "Adresse"))),
+        ScreenKind("photos", "Photos", "", emptyList()),
+        ScreenKind("clock", "Horloge", "", emptyList()),
+        ScreenKind("weather", "Météo", "", emptyList()),
+        ScreenKind("web", "Page web", "", listOf(Url("url", "Adresse"))),
     ),
 )

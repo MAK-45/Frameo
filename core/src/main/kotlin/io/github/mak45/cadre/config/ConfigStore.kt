@@ -25,9 +25,12 @@ class ConfigStore(private val file: File, private val schema: Schema, defaults: 
         listeners -= listener
     }
 
-    fun update(patch: JSONObject): Config {
+    fun update(patch: JSONObject): Config = update { patch }
+
+    /** [patch] est calculé à partir des réglages du moment : rien de ce que l'autre écran vient de changer n'est perdu. */
+    fun update(patch: (Config) -> JSONObject): Config {
         val updated = synchronized(this) {
-            val next = current.merge(patch)
+            val next = current.merge(patch(current))
             if (next === current) return next // rien de nouveau : ni écriture, ni écran relancé
             save(next)
             current = next
