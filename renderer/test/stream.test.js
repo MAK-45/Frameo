@@ -92,8 +92,8 @@ test("une page immobile continue d'envoyer sa dernière image", async (t) => {
   const viewer = new FakeResponse();
   await stream.watch(viewer);
   source.show("A");
-  await delay(35);
-  assert.ok(viewer.images.length >= 3);
+  for (let i = 0; i < 200 && viewer.images.length < 3; i++) await delay(5);
+  assert.deepEqual(viewer.images.slice(0, 3), ["A", "A", "A"]);
 });
 
 test("une image arrivée pendant la fermeture est oubliée", async (t) => {
@@ -138,7 +138,6 @@ test("une image seule attend que la page soit prête", async (t) => {
   const wanted = stream.image();
   await delay(1);
   source.show("vide");
-  await delay(5);
   source.show("prête");
   assert.equal(String(await wanted), "prête");
   await delay(40);
