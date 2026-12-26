@@ -20,6 +20,14 @@ function fakeSource() {
   return source;
 }
 
+/** Flux d'une source simulée. Il est refermé même si le test échoue, sinon ses minuteries bloqueraient le programme. */
+function openStream(t, options) {
+  const source = fakeSource();
+  const stream = new Stream(source.open, options);
+  t.after(() => stream.close());
+  return { source, stream };
+}
+
 /** Réponse HTTP réduite à ce que [Stream] utilise. `busy` imite un client qui n'a pas fini de recevoir. */
 class FakeResponse extends EventEmitter {
   headersSent = false;
@@ -40,9 +48,8 @@ class FakeResponse extends EventEmitter {
   get images() { return [...this.body.matchAll(/\r\n\r\n(.*)\r\n/g)].map((match) => match[1]); }
 }
 
-test("la page ne tourne que quand quelqu'un regarde", async () => {
-  const source = fakeSource();
-  const stream = new Stream(source.open, { idleMs: 20 });
+test("la page ne tourne que quand quelqu'un regarde", async (t) => {
+  const { source, stream } = openStream(t, { idleMs: 20 });
   assert.equal(source.opened, 0);
   const viewer = new FakeResponse();
   await stream.watch(viewer);
@@ -53,9 +60,8 @@ test("la page ne tourne que quand quelqu'un regarde", async () => {
   assert.equal(source.closed, 1);
 });
 
-test("deux cadres partagent la même page", async () => {
-  const source = fakeSource();
-  const stream = new Stream(source.open);
+test("deux cadres partagent la même page", async (t) => {
+  const { source, stream } = openStream(t);
   const [first, second] = [new FakeResponse(), new FakeResponse()];
   await Promise.all([stream.watch(first), stream.watch(second)]);
   source.show("A");
@@ -66,12 +72,10 @@ test("deux cadres partagent la même page", async () => {
   const late = new FakeResponse();
   await stream.watch(late);
   assert.deepEqual(late.images, ["B"], "un nouveau venu voit tout de suite la dernière image");
-  await stream.close();
 });
 
-test("un client lent saute des images au lieu de prendre du retard", async () => {
-  const source = fakeSource();
-  const stream = new Stream(source.open);
+test("un client lent saute des images au lieu de prendre du retard", async (t) => {
+  const { source, stream } = openStream(t);
   const viewer = new FakeResponse();
   await stream.watch(viewer);
   source.show("A");
@@ -81,23 +85,35 @@ test("un client lent saute des images au lieu de prendre du retard", async () =>
   viewer.busy = false;
   source.show("D");
   assert.deepEqual(viewer.images, ["A", "D"]);
-  await stream.close();
 });
 
-test("une page immobile continue d'envoyer sa dernière image", async () => {
-  const source = fakeSource();
-  const stream = new Stream(source.open, { repeatMs: 10 });
+test("une page immobile continue d'envoyer sa dernière image", async (t) => {
+  const { source, stream } = openStream(t, { repeatMs: 10 });
   const viewer = new FakeResponse();
   await stream.watch(viewer);
   source.show("A");
   await delay(35);
   assert.ok(viewer.images.length >= 3);
-  await stream.close();
 });
 
-test("une page qui plante raccroche, puis se rouvre à la demande suivante", async () => {
-  const source = fakeSource();
-  const stream = new Stream(source.open);
+test("une image arrivée pendant la fermeture est oubliée", async (t) => {
+  const { source, stream } = openStream(t);
+  await stream.watch(new FakeResponse());
+  const showLate = source.show;
+  await stream.close();
+  const timers = () => process.getActiveResourcesInfo().filter((it) => it === "Timeout").length;
+  const before = timers();
+  showLate("vieille");
+  assert.equal(timers(), before, "la répétition ne doit pas repartir");
+  const viewer = new FakeResponse();
+  await stream.watch(viewer);
+  showLate("vieille");
+  source.show("A");
+  assert.deepEqual(viewer.images, ["A"]);
+});
+
+test("une page qui plante raccroche, puis se rouvre à la demande suivante", async (t) => {
+  const { source, stream } = openStream(t);
   const viewer = new FakeResponse();
   await stream.watch(viewer);
   const closed = once(viewer, "close");
@@ -105,24 +121,20 @@ test("une page qui plante raccroche, puis se rouvre à la demande suivante", asy
   await closed;
   await stream.watch(new FakeResponse());
   assert.equal(source.opened, 2);
-  await stream.close();
 });
 
-test("une page introuvable donne une erreur, sans bloquer l'essai suivant", async () => {
-  const source = fakeSource();
-  const stream = new Stream(source.open);
+test("une page introuvable donne une erreur, sans bloquer l'essai suivant", async (t) => {
+  const { source, stream } = openStream(t);
   source.failNext = true;
   await assert.rejects(stream.watch(new FakeResponse()), /page introuvable/);
   const viewer = new FakeResponse();
   await stream.watch(viewer);
   source.show("A");
   assert.deepEqual(viewer.images, ["A"]);
-  await stream.close();
 });
 
-test("une image seule attend que la page soit prête", async () => {
-  const source = fakeSource();
-  const stream = new Stream(source.open, { settleMs: 20, idleMs: 20 });
+test("une image seule attend que la page soit prête", async (t) => {
+  const { source, stream } = openStream(t, { settleMs: 20, idleMs: 20 });
   const wanted = stream.image();
   await delay(1);
   source.show("vide");

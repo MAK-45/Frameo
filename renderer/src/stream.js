@@ -74,7 +74,9 @@ export class Stream {
   #start() {
     clearTimeout(this.#idleTimer);
     if (!this.#source) {
-      const source = this.#open((jpeg) => this.#publish(jpeg), () => this.#ended(source));
+      // Une page qu'on ferme envoie parfois une dernière image : elle relancerait la répétition, sans fin.
+      const show = (jpeg) => { if (this.#source === source) this.#publish(jpeg); };
+      const source = Promise.resolve().then(() => this.#open(show, () => this.#ended(source)));
       this.#source = source;
       source.catch(() => this.#ended(source));
     }
