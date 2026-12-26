@@ -51,7 +51,8 @@ class RemoteApi(
         val type = TYPES[name.substringAfterLast('.', "")]
         val body = if (type != null && '/' !in name) asset(name) else null
         if (type == null || body == null) return error(404, "Page introuvable")
-        return Response(200, type, body, mapOf("Cache-Control" to "no-cache"))
+        // Les images des galeries reviennent à chaque affichage de la page : le téléphone les garde un moment.
+        return Response(200, type, body, mapOf("Cache-Control" to if (name.endsWith(".jpg")) "max-age=3600" else "no-cache"))
     }
 
     private fun api(request: Request): Response {
@@ -89,6 +90,7 @@ class RemoteApi(
         val TYPES = mapOf(
             "html" to "text/html; charset=utf-8", "css" to "text/css; charset=utf-8",
             "js" to "text/javascript; charset=utf-8", "svg" to "image/svg+xml", "png" to "image/png",
+            "jpg" to "image/jpeg",
             "webmanifest" to "application/manifest+json",
         )
     }

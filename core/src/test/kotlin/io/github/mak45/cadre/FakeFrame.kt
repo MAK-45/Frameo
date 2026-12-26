@@ -18,7 +18,7 @@ class FakeFrame : FrameControl {
         """{"screen":"photos-1","mode":"DAY","paused":false,"safeMode":false,
         |"photos":{"card":true,"scanning":false,"count":1284,"unreadable":12},
         |"problems":{"weather-1":"Choisis une ville dans les réglages météo."},
-        |"weather":null,
+        |"weather":null,"solid":{"rate":58,"percent":100},
         |"device":{"android":"8.1.0","api":27,"model":"RAM","chip":"rk30board","firmware":"RAM_S101_20251229",
         |"screen":"1280×800","webview":"106.0.5249.126","ramMb":982,"freeMb":341,"appMb":38,"app":"0.1.0"},
         |"lastCrash":""}""".trimMargin(),

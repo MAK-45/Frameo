@@ -12,7 +12,9 @@ let code = readCode();
 let schema, config, state;
 let tab = "now";
 let editing = null; // identifiant de l'écran en cours de réglage
-let previewUrl = null;
+let previewUrl = null; // dernière image reçue
+let previewTimer;
+let dragging = false; // un curseur suit le doigt : ne rien redessiner sous lui
 
 // ---------------------------------------------------------------- Échanges avec le cadre
 
@@ -63,14 +65,15 @@ async function save(change) {
   }
   await refreshState();
   render();
+  refreshPreviewSoon();
 }
 
 async function act(action) {
   try {
     await call("POST", "/api/action", { action });
-    await new Promise((done) => setTimeout(done, 700)); // le temps du fondu, pour un aperçu à jour
     await refreshState();
     render();
+    refreshPreviewSoon();
   } catch (error) {
     fail(error);
   }
@@ -85,20 +88,25 @@ async function refreshState() {
   }
 }
 
-async function refreshPreview() {
-  const image = document.querySelector(".frame img");
-  if (!image) return;
+/** Redemande l'image. `again` : si le cadre n'est pas prêt, réessayer une fois sans attendre la prochaine mise à jour. */
+async function refreshPreview(again) {
+  if (tab !== "now" || state.mode === "NIGHT_OFF") return;
   try {
     const picture = await (await call("GET", "/api/preview.jpg")).blob();
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    const old = previewUrl;
     previewUrl = URL.createObjectURL(picture);
-    image.src = previewUrl;
-    image.hidden = false;
-    image.nextElementSibling.hidden = true;
+    document.querySelector(".frame")?.replaceWith(viewPreview().firstChild);
+    if (old) URL.revokeObjectURL(old);
   } catch {
-    image.hidden = true;
-    image.nextElementSibling.hidden = false;
+    // L'écran est en train de changer : on garde l'image précédente.
+    if (again) previewTimer = setTimeout(refreshPreview, 1200);
   }
+}
+
+/** Après un changement, le cadre fait un fondu au noir puis prépare le nouvel écran : inutile de le photographier avant. */
+function refreshPreviewSoon() {
+  clearTimeout(previewTimer);
+  previewTimer = setTimeout(refreshPreview, 1200, true);
 }
 
 function fail(error) {
@@ -134,14 +142,28 @@ function h(tag, attributes = {}, ...children) {
   return element;
 }
 
+/** Pictogramme au trait, écrit dans l'appli une seule fois pour l'écran du cadre et pour cette page. */
+function icon(path) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const line = document.createElementNS(svg.namespaceURI, "path");
+  line.setAttribute("d", path);
+  svg.append(line);
+  return svg;
+}
+
 function render() {
   if (!code) return renderLogin();
+  const focused = document.activeElement?.id;
   tabs.hidden = false;
   tabs.replaceChildren(...TABS.map(([id, label]) =>
     h("button", { "aria-current": tab === id ? "page" : null, onclick: () => open(id) }, label)));
   const views = { now: viewNow, screens: viewScreens, settings: viewSettings, info: viewInfo };
+  fieldCount = 0; // un réglage garde ainsi le même identifiant d'un affichage à l'autre
   page.replaceChildren(...views[tab]().filter(Boolean));
-  if (tab === "now") refreshPreview();
+  const again = focused && document.getElementById(focused);
+  if (again && !again.matches(TYPED)) again.focus({ preventScroll: true });
 }
 
 function open(id) {
@@ -149,6 +171,7 @@ function open(id) {
   editing = null;
   scrollTo(0, 0);
   render();
+  refreshPreview();
 }
 
 function renderLogin(message) {
@@ -174,31 +197,49 @@ function renderLogin(message) {
 }
 
 function viewNow() {
-  const [width, height] = (state.device.screen.match(/\d+/g) ?? [16, 10]).map(Number);
   const asleep = state.mode !== "DAY";
+  const pinned = config.screens.find((screen) => screen.id === config.pinned);
   const shown = config.screens.find((screen) => screen.id === state.screen);
-  const brightness = schema.groups.find((group) => group.id === "display").fields.find((field) => field.key === "brightness");
+  const unused = schema.screenTypes.filter((type) => !config.screens.some((screen) => screen.type === type.id));
+  const brightness = schema.groups.find((group) => group.id === "display").fields.find((item) => item.key === "brightness");
   const choose = (id) => () => save({ pinned: id });
   return [
-    h("div", { class: "frame", style: `--ratio: ${width} / ${height}` },
-      h("div", {}, h("img", { alt: "Ce que montre le cadre en ce moment", hidden: true }), h("span", {}, asleep ? "Écran en veille" : "Aperçu…"))),
-    h("p", { class: "now" }, state.mode === "NIGHT_CLOCK" ? "Le cadre est en mode nuit." : asleep ? "L'écran du cadre est éteint." : shown ? `En ce moment : ${name(shown)}` : ""),
+    viewPreview(),
+    asleep && h("p", { class: "now" }, state.mode === "NIGHT_CLOCK" ? "Le cadre est en mode nuit." : "L'écran du cadre est éteint."),
+    asleep && h("div", { class: "actions" }, h("button", { class: "primary", onclick: () => act("wake") }, "Rallumer")),
     state.safeMode && h("p", { class: "warning" }, "Mode sans échec : l'affichage a planté plusieurs fois de suite."),
     state.safeMode && h("div", { class: "actions" }, h("button", { class: "primary", onclick: () => act("leaveSafeMode") }, "Reprendre l'affichage normal")),
-    asleep
-      ? h("div", { class: "actions" }, h("button", { class: "primary", onclick: () => act("wake") }, "Rallumer"))
-      : h("div", { class: "controls" },
-        h("button", { "aria-label": "Précédent", onclick: () => act("previous") }, "‹"),
-        h("button", { onclick: () => act(state.paused ? "resume" : "pause") }, state.paused ? "Reprendre" : "Pause"),
-        h("button", { "aria-label": "Suivant", onclick: () => act("next") }, "›")),
+    h("div", { class: "tiles" },
+      tile("rotation", schema.rotationIcon, "Défilement", pinned ? "À tour de rôle" : shown && name(shown), choose(""),
+        { "aria-pressed": String(!pinned) }),
+      config.screens.map((screen) => tile(screen.id, typeOf(screen).icon, name(screen), state.problems[screen.id] && "À régler",
+        choose(screen.id), { "aria-pressed": String(screen === pinned) })),
+      // Le premier écran d'un type s'appelle toujours ainsi : une fois ajouté, sa touche garde le même identifiant.
+      unused.map((type) => tile(`${type.id}-1`, type.icon, type.label, "Ajouter", () => addScreen(type, true), { class: "unused" }))),
+    !asleep && (!pinned || typeOf(pinned).plays) && h("div", { class: "controls" },
+      h("button", { id: "previous", "aria-label": "Précédent", onclick: () => act("previous") }, "‹"),
+      h("button", { id: "pause", onclick: () => act(state.paused ? "resume" : "pause") }, state.paused ? "Reprendre" : "Pause"),
+      h("button", { id: "next", "aria-label": "Suivant", onclick: () => act("next") }, "›")),
+    pinned && state.problems[pinned.id] && h("p", { class: "warning now" }, state.problems[pinned.id]),
+    pinned && screenFields(pinned, typeOf(pinned).fields),
     h("div", { class: "card" }, field(brightness, config.display.brightness, (value) => save({ display: { brightness: value } }))),
-    h("h2", {}, "Afficher"),
-    h("div", { class: "choices" },
-      h("button", { "aria-pressed": String(config.pinned === ""), onclick: choose("") },
-        h("span", {}, "Défilement", h("small", {}, "Tous les écrans, à tour de rôle"))),
-      config.screens.map((screen) => h("button", { "aria-pressed": String(config.pinned === screen.id), onclick: choose(screen.id) },
-        h("span", {}, name(screen), problem(screen))))),
   ];
+}
+
+/** Ce que montre le cadre, gardé en haut de la page : on voit l'effet de chaque réglage sans quitter le doigt des yeux. */
+function viewPreview() {
+  const [width, height] = (state.device.screen.match(/\d+/g) ?? [16, 10]).map(Number);
+  const dark = state.mode === "NIGHT_OFF";
+  const visible = !dark && previewUrl;
+  return h("div", { class: "stage" }, h("div", { class: "frame", style: `--ratio: ${width / height}` },
+    h("div", {},
+      h("img", { alt: "Ce que montre le cadre en ce moment", src: visible, hidden: !visible }),
+      h("span", { hidden: visible }, dark ? "Écran en veille" : "Aperçu…"))));
+}
+
+/** Grande touche pour un mode du cadre, comme dans le menu de l'écran tactile. */
+function tile(id, path, label, hint, onclick, attributes) {
+  return h("button", { id: `mode-${id}`, onclick, ...attributes }, icon(path), h("span", {}, label), hint && h("small", {}, hint));
 }
 
 function viewScreens() {
@@ -214,29 +255,36 @@ function viewScreens() {
     h("h1", {}, "Écrans"),
     h("p", { class: "hint" }, "Ils défilent dans cet ordre."),
     screens.length > 0 && h("div", { class: "card" }, screens.map((item, i) => h("div", { class: "screen" },
-      h("button", { onclick: () => edit(item.id) }, name(item),
-        problem(item) ?? subtitle(item)),
+      h("button", { onclick: () => edit(item.id) }, icon(typeOf(item).icon), h("span", {}, name(item), problem(item) ?? subtitle(item))),
       h("button", { class: "plain move", "aria-label": `Monter ${name(item)}`, disabled: i === 0, onclick: move(i, i - 1) }, "↑"),
       h("button", { class: "plain move", "aria-label": `Descendre ${name(item)}`, disabled: i === screens.length - 1, onclick: move(i, i + 1) }, "↓")))),
     h("h2", {}, "Ajouter"),
     h("div", { class: "results" }, schema.screenTypes.map((type) =>
-      h("button", { onclick: () => addScreen(type) }, h("strong", {}, type.label), h("br"), h("small", { class: "hint" }, type.about)))),
+      h("button", { onclick: () => addScreen(type, false) }, icon(type.icon), h("span", {}, h("strong", {}, type.label), h("small", {}, type.about))))),
   ];
 }
 
 function viewScreen(screen) {
   const type = typeOf(screen);
-  const change = (values) => save({ screens: config.screens.map((item) => (item.id === screen.id ? { ...item, ...values } : item)) });
   return [
     h("button", { class: "plain", onclick: () => edit(null) }, "‹ Écrans"),
     h("h1", {}, name(screen)),
     h("p", { class: "hint" }, type.about),
     problem(screen) && h("p", { class: "warning" }, state.problems[screen.id]),
-    h("div", { class: "card" }, type.fields.map((item) => field(item, screen[item.key], (value) => change({ [item.key]: value })))),
+    screenFields(screen, type.fields),
+    screenFields(screen, schema.commonFields),
     h("div", { class: "actions" },
-      h("button", { class: "primary", onclick: () => { save({ pinned: screen.id }); toast("Affiché sur le cadre"); } }, "Afficher maintenant"),
+      h("button", { class: "primary", onclick: () => { save({ pinned: screen.id }); open("now"); } }, "Afficher maintenant"),
       h("button", { class: "danger", onclick: () => removeScreen(screen) }, "Supprimer")),
   ];
+}
+
+/** Les réglages d'un écran qui ont un sens avec ses choix actuels, ou rien s'il n'en a aucun. */
+function screenFields(screen, fields) {
+  // Le cadre garde les valeurs qu'on ne lui envoie pas : deux réglages changés coup sur coup ne s'effacent donc pas.
+  const change = (values) => save({ screens: config.screens.map(({ id, type }) => ({ id, type, ...(id === screen.id && values) })) });
+  const useful = fields.filter(({ onlyIf }) => !onlyIf || onlyIf.values.includes(screen[onlyIf.key]));
+  return useful.length > 0 && h("div", { class: "card" }, useful.map((item) => field(item, screen[item.key], (value) => change({ [item.key]: value }))));
 }
 
 function viewSettings() {
@@ -257,12 +305,13 @@ function viewInfo() {
     ["Système", device.firmware], ["Écran", device.screen], ["Navigateur intégré", device.webview],
     ["Mémoire", `${device.freeMb} Mo libres sur ${device.ramMb} Mo`],
     ["Cette appli", `version ${device.app}, ${device.appMb} Mo utilisés`],
+    state.solid.rate > 0 && ["Horloges en relief", `${state.solid.rate} images par seconde, finesse ${state.solid.percent} %`],
     ["Photos", `${photos.count} ${photos.card ? "sur la carte SD" : "en mémoire interne"}`],
   ];
   if (photos.unreadable) lines.push(["Photos ignorées", `${photos.unreadable} au format HEIC, illisible sur cet Android`]);
   return [
     h("h1", {}, "Infos"),
-    h("dl", { class: "card" }, lines.flatMap(([label, value]) => [h("dt", {}, label), h("dd", {}, value)])),
+    h("dl", { class: "card" }, lines.filter(Boolean).flatMap(([label, value]) => [h("dt", {}, label), h("dd", {}, value)])),
     state.lastCrash && h("h2", {}, "Dernière erreur"),
     state.lastCrash && h("pre", { class: "card" }, state.lastCrash),
   ];
@@ -282,12 +331,15 @@ function edit(id) {
   render();
 }
 
-async function addScreen(type) {
-  const before = new Set(config.screens.map((screen) => screen.id));
-  await save({ screens: [...config.screens, { type: type.id }] });
-  const added = config.screens.find((screen) => !before.has(screen.id));
-  if (added) edit(added.id);
-  else toast("Nombre maximum d'écrans atteint");
+/** Ajoute un écran, puis l'affiche sur le cadre (`show`) ou ouvre ses réglages. */
+async function addScreen(type, show) {
+  const taken = new Set(config.screens.map((screen) => screen.id));
+  let number = 1;
+  while (taken.has(`${type.id}-${number}`)) number++;
+  const id = `${type.id}-${number}`;
+  await save({ screens: [...config.screens, { id, type: type.id }], ...(show && { pinned: id }) });
+  if (!config.screens.some((screen) => screen.id === id)) toast("Nombre maximum d'écrans atteint");
+  else if (!show) edit(id);
 }
 
 function removeScreen(screen) {
@@ -311,13 +363,19 @@ async function saveSetting(group, key, value) {
 
 let fieldCount = 0;
 
+/** Champs qu'on remplit : tant que l'un d'eux est ouvert, la page ne se redessine pas toute seule. */
+const TYPED = 'input:not([type="radio"], [type="checkbox"], [type="range"]), select';
+
 function field(description, value, change) {
   const id = `champ-${++fieldCount}`;
-  const { kind, label, help } = description;
-  const wide = ["slider", "text", "url", "place"].includes(kind);
-  const input = INPUTS[kind](description, value, change, id);
-  const current = kind === "slider" ? `${value} ${description.unit}` : kind === "place" ? value.name : "";
-  const heading = h("div", { class: "heading" }, h("label", { for: id }, label), current && h("output", { for: id }, current));
+  const { kind, label, help, options } = description;
+  const option = options?.find((item) => item.value === value);
+  const pictured = Boolean(option?.image || option?.color);
+  const wide = pictured || ["slider", "text", "url", "place"].includes(kind);
+  const input = (pictured ? pictures : INPUTS[kind])(description, value, change, id);
+  const current = kind === "slider" ? `${value} ${description.unit}` : kind === "place" ? value.name : pictured ? option.label : "";
+  const heading = h("div", { class: "heading" },
+    pictured ? h("span", { id }, label) : h("label", { for: id }, label), current && h("output", { for: id }, current));
   return h("div", { class: wide ? "field wide" : "field" }, heading, input, help && h("p", { class: "help" }, help));
 }
 
@@ -326,8 +384,14 @@ const INPUTS = {
 
   slider: ({ min, max, step, unit }, value, change, id) => h("input", {
     id, type: "range", min, max, step, value,
-    oninput: (event) => { event.target.closest(".field").querySelector("output").textContent = `${event.target.value} ${unit}`; },
-    onchange: (event) => change(Number(event.target.value)),
+    oninput: (event) => {
+      dragging = true;
+      event.target.closest(".field").querySelector("output").textContent = `${event.target.value} ${unit}`;
+    },
+    onchange: (event) => {
+      dragging = false;
+      change(Number(event.target.value));
+    },
   }),
 
   choice: ({ options }, value, change, id) => select(id, options, value, change),
@@ -370,6 +434,18 @@ const INPUTS = {
   },
 };
 
+/** Un choix qui se montre : une galerie d'images, ou des pastilles de couleur. */
+function pictures({ options }, value, change, id) {
+  return h("div", { class: options.some((option) => option.image) ? "gallery" : "swatches", role: "radiogroup", "aria-labelledby": id },
+    options.map((option) => h("label", {},
+      h("input", {
+        type: "radio", id: `${id}-${option.value}`, name: `${id}-choix`, checked: option.value === value, "aria-label": option.label,
+        onchange: () => change(option.value),
+      }),
+      option.image ? h("img", { src: option.image, alt: "", width: 480, height: 300 }) : h("i", { style: `background: ${option.color}` }),
+      option.image && h("span", {}, option.label))));
+}
+
 function select(id, options, value, change) {
   return h("select", { id, onchange: (event) => change(event.target.value) },
     options.map((option) => h("option", { value: option.value, selected: option.value === value }, option.label)));
@@ -397,6 +473,7 @@ async function load() {
     [schema, config, state] = await Promise.all([get("/api/schema"), get("/api/config"), get("/api/state")]);
     localStorage.setItem("code", code);
     render();
+    refreshPreview();
   } catch (error) {
     if (error.status === 401) {
       code = "";
@@ -416,9 +493,9 @@ setInterval(async () => {
   await refreshState();
   if (!code) return;
   const after = JSON.stringify([config.revision, state.screen, state.mode, state.paused, state.problems, state.safeMode]);
-  const busy = page.contains(document.activeElement) && document.activeElement.matches("input, select");
+  const busy = dragging || (page.contains(document.activeElement) && document.activeElement.matches(TYPED));
   if (before !== after && !busy) render();
-  else if (tab === "now") refreshPreview();
+  refreshPreview();
 }, STATE_EVERY_MS);
 
 load();
