@@ -185,8 +185,12 @@ Reviens ensuite à l'appli avec : adb shell am start -n ${HOME}`);
 async function restore(tools, uninstall) {
   const { print } = tools;
   const { shell, api } = read(tools);
-  const original = readState(tools)[serial(tools)] ?? {};
-  if (isInstalled(shell, FRAMEO)) shell("pm", "enable", FRAMEO);
+  const states = readState(tools);
+  const id = serial(tools);
+  // État inconnu si l'appli a été installée depuis un autre PC : un cadre d'origine, lui, ne s'éteint pas tout seul.
+  const original = states[id] ?? (currentHome(shell, api) === HOME ? { settings: { "system/screen_off_timeout": "2147483647" } } : {});
+  const hasFrameo = isInstalled(shell, FRAMEO);
+  if (hasFrameo) shell("pm", "enable", FRAMEO);
   for (const [name, value] of Object.entries(original.settings ?? {})) {
     const [namespace, key] = name.split("/");
     if (value === "null") shell("settings", "delete", namespace, key);
@@ -198,8 +202,11 @@ async function restore(tools, uninstall) {
   print("Enregistrement… ne débranche pas le cadre.");
   await tools.wait(WRITE_DELAY_MS);
   if (isDisabled(shell, FRAMEO)) throw new Problem("Frameo est encore désactivée. Réessaie, ou réinitialise le cadre avec son bouton RESET.");
-  print(`Frameo est de retour${uninstall ? ", l'appli est désinstallée" : ""}.`);
-  if (!original.home) print("Écran d'accueil d'origine inconnu : si le cadre le demande, choisis « Frameo », puis « Toujours ».");
+  delete states[id]; // la prochaine installation notera l'état du moment
+  writeState(tools, states);
+  print(`${hasFrameo ? "Frameo est de retour" : "Le cadre est comme avant"}${uninstall ? ", l'appli est désinstallée" : ""}.`);
+  const home = currentHome(shell, api);
+  if (!home || home === HOME) print("Si le cadre demande quel écran d'accueil utiliser, choisis « Frameo », puis « Toujours ».");
 }
 
 function capture({ adb, print }, file = "capture-cadre.png") {
@@ -243,16 +250,21 @@ const serial = ({ adb }) => adb(["get-serialno"]).trim();
 
 /** Note une seule fois ce qu'il faudra remettre : une réinstallation ne doit pas écraser l'état d'origine. */
 function saveOriginalState(tools, shell, api) {
-  const all = readState(tools);
+  const states = readState(tools);
   const id = serial(tools);
-  if (all[id]) return;
+  const home = currentHome(shell, api);
+  if (states[id] || home === HOME) return;
   const setting = (namespace, key) => [`${namespace}/${key}`, shell("settings", "get", namespace, key)];
-  all[id] = {
-    home: currentHome(shell, api),
+  states[id] = {
+    home,
     settings: Object.fromEntries([setting("system", "screen_off_timeout"), setting("global", "stay_on_while_plugged_in")]),
   };
-  fs.mkdirSync(path.dirname(tools.stateFile), { recursive: true });
-  fs.writeFileSync(tools.stateFile, JSON.stringify(all, null, 2));
+  writeState(tools, states);
+}
+
+function writeState({ stateFile }, states) {
+  fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+  fs.writeFileSync(stateFile, JSON.stringify(states, null, 2));
 }
 
 function readState({ stateFile }) {

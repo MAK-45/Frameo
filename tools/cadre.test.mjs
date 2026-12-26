@@ -170,6 +170,28 @@ test("restaurer rend le cadre exactement comme avant", async () => {
   assert.equal(frame.state(), before);
 });
 
+test("une nouvelle installation note l'état du moment, pas celui de la précédente", async () => {
+  await run("installer", apk);
+  await run("restaurer", "--desinstaller");
+  frame.settings["system/screen_off_timeout"] = "1800000"; // changé entre-temps sur le cadre
+  const before = frame.state();
+  await run("installer", apk);
+  await run("restaurer", "--desinstaller");
+  assert.equal(frame.state(), before);
+});
+
+test("restaurer se débrouille quand l'état d'origine a été noté sur un autre PC", async () => {
+  await run("installer", apk);
+  await run("remplacer", "--oui");
+  fs.rmSync(frame.stateFile);
+  await run("installer", apk); // mise à jour : notre propre état n'est pas celui d'origine
+  assert.ok(!fs.existsSync(frame.stateFile));
+  await run("restaurer");
+  assert.deepEqual([...frame.disabled], []);
+  assert.equal(frame.settings["system/screen_off_timeout"], "2147483647");
+  assert.match(frame.printed, /choisis « Frameo »/);
+});
+
 test("aucune commande ne demande le root ni ne touche au système", async () => {
   await run("identifier");
   await run("installer", apk);
