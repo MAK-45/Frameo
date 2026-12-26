@@ -16,6 +16,9 @@ node --test tools/cadre.test.mjs   # outil ADB, sur un cadre simulé
 ./gradlew :core:devServer          # télécommande dans un navigateur du PC, avec un faux cadre
 ```
 
+Compiler demande le SDK Android (`ANDROID_HOME`). Dans le cloud, l'environnement « Frameo » l'installe tout seul ; sur un
+PC, c'est Android Studio. Une session cloud ne voit pas le cadre branché en USB : l'installation se fait depuis le PC.
+
 Pour un changement visible, ne te contente pas des tests : regarde le résultat. Les captures d'écran des horloges, de la
 météo et des menus sont produites par les tests dans `app/build/captures/`. Pour le démarrage, la carte SD, le flux, la
 veille ou l'installation, essaie sur un Android 8.1 émulé : skill `essayer-sur-android`.

@@ -8,8 +8,14 @@ quelques secondes : corrige alors ce fichier.
 
 En attendant, l'appli a été essayée sur un Android 8.1 émulé, avec le même écran : photos de la carte SD, retrait de la
 carte, extinction et rallumage de la nuit, redémarrage, télécommande, flux 3D, page web, remplacement d'une fausse appli
-Frameo puis retour en arrière. Restent à voir sur le vrai cadre : la fluidité, l'extinction de l'écran, le Wi-Fi, et le
-menu exact de l'accès ADB.
+Frameo puis retour en arrière.
+
+Ce qui n'a encore jamais été vu en vrai (à rayer au fur et à mesure) :
+
+- Sur le cadre : la fluidité, l'extinction de l'écran, le Wi-Fi, et le menu exact de l'accès ADB.
+- Les prévisions d'Open-Meteo lues en direct. La recherche de ville a marché, mais le service refusait les prévisions à
+  l'adresse partagée du cloud (quota du jour dépassé). Leur lecture est testée sur une réponse d'exemple.
+- La télécommande sur un vrai téléphone : elle n'a été essayée que sur des téléphones simulés.
 
 ## Confirmé par l'étiquette et la boîte
 
