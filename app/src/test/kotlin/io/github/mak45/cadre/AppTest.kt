@@ -4,15 +4,18 @@ import android.Manifest
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
 import android.os.Environment
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
+import android.view.View
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import io.github.mak45.cadre.engine.SCREEN_TYPES
 import io.github.mak45.cadre.engine.ScreenMode
 import io.github.mak45.cadre.engine.Stage
 import io.github.mak45.cadre.engine.type
+import io.github.mak45.cadre.scenes.StreamScene
 import io.github.mak45.cadre.system.StartGuard
 import org.json.JSONObject
 import org.junit.After
@@ -195,6 +198,26 @@ class AppTest {
     }
 
     @Test
+    fun `un flux garde ses proportions quand la zone visible change`() {
+        val screen = app.store.update(
+            JSONObject("""{"screens":[{"id":"flux","type":"stream","url":"http://127.0.0.1:1/"}]}"""),
+        ).screens.single()
+        val scene = StreamScene(app, app, screen)
+        scene.start()
+        scene.onSize(1280, 800)
+        shadowOf(Looper.getMainLooper()).idle()
+        fun placeIn(width: Int, height: Int): Rect {
+            scene.view.measure(exactly(width), exactly(height))
+            scene.view.layout(0, 0, width, height)
+            return Rect(scene.surface.left, scene.surface.top, scene.surface.right, scene.surface.bottom)
+        }
+        assertEquals("barre d'Android visible", Rect(38, 0, 1241, 752), placeIn(1280, 752))
+        assertEquals("puis masquée", Rect(0, 0, 1280, 800), placeIn(1280, 800))
+        assertEquals("cadre debout", Rect(0, 390, 800, 890), placeIn(800, 1280))
+        scene.stop()
+    }
+
+    @Test
     fun `apres un plantage l'appli note l'erreur et se relance sans deranger Android`() {
         val handler = Thread.getDefaultUncaughtExceptionHandler()!!
         handler.uncaughtException(Thread.currentThread(), IllegalStateException("essai"))
@@ -246,6 +269,7 @@ class AppTest {
         return time
     }
 
+    private fun exactly(size: Int) = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)
     private fun activity(): Activity = controller!!.get()
     private fun keepsScreenOn() = activity().window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0
 

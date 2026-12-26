@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
+import android.view.SurfaceView
 import io.github.mak45.cadre.engine.Stage
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
@@ -27,8 +28,11 @@ internal object ScreenCapture {
                 done.countDown()
                 return@post
             }
-            val target = Bitmap.createBitmap(WIDTH, WIDTH * stage.height / stage.width, Bitmap.Config.ARGB_8888)
-            copy(stage, target, main) { ok ->
+            // Une vidéo ou un flux vit sur une surface à part, invisible dans la capture de la fenêtre.
+            val video = stage.surface?.takeIf { it.holder.surface?.isValid == true && it.width > 0 }
+            val source = video ?: stage
+            val target = Bitmap.createBitmap(WIDTH, WIDTH * source.height / source.width, Bitmap.Config.ARGB_8888)
+            copy(stage, video, target, main) { ok ->
                 if (ok) image = target
                 done.countDown()
             }
@@ -42,10 +46,8 @@ internal object ScreenCapture {
         }
     }
 
-    private fun copy(stage: Stage, target: Bitmap, main: Handler, done: (Boolean) -> Unit) {
+    private fun copy(stage: Stage, video: SurfaceView?, target: Bitmap, main: Handler, done: (Boolean) -> Unit) {
         val onResult = PixelCopy.OnPixelCopyFinishedListener { done(it == PixelCopy.SUCCESS) }
-        // Une vidéo ou un flux vit sur une surface à part, invisible dans la capture de la fenêtre.
-        val video = stage.surface?.takeIf { it.holder.surface?.isValid == true }
         try {
             when {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && video != null ->

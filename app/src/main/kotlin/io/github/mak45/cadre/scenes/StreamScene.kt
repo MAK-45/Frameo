@@ -34,8 +34,21 @@ val StreamType = ScreenType(
 class StreamScene(context: Context, app: CadreApp, screen: Screen) :
     Scene(context, app, screen), SurfaceHolder.Callback, StreamPlayer.Listener {
 
+    private var imageWidth = 0
+    private var imageHeight = 0
+
     override val view = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
-    override val surface = SurfaceView(context)
+
+    /** Aussi grande que possible aux proportions des images, avec des bandes noires si besoin. */
+    override val surface = object : SurfaceView(context) {
+        override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+            val width = MeasureSpec.getSize(widthSpec)
+            val height = MeasureSpec.getSize(heightSpec)
+            if (imageWidth <= 0 || imageHeight <= 0) return setMeasuredDimension(width, height)
+            val scale = minOf(width / imageWidth.toFloat(), height / imageHeight.toFloat())
+            setMeasuredDimension(Math.round(imageWidth * scale), Math.round(imageHeight * scale))
+        }
+    }
     private val status: TextView = Ui.message(context, "Connexion au flux…")
     private val url = screen.values.text("url")
     private var player: StreamPlayer? = null
@@ -58,19 +71,19 @@ class StreamScene(context: Context, app: CadreApp, screen: Screen) :
         player?.setSurface(holder)
     }
 
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        player?.redraw()
+    }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
         player?.setSurface(null)
     }
 
     override fun onSize(width: Int, height: Int) = onMain {
+        imageWidth = width
+        imageHeight = height
         surface.holder.setFixedSize(width, height)
-        // Garde les proportions, avec des bandes noires si besoin.
-        val scale = minOf(view.width / width.toFloat(), view.height / height.toFloat())
-        surface.layoutParams = FrameLayout.LayoutParams(
-            Math.round(width * scale), Math.round(height * scale), Gravity.CENTER,
-        )
+        surface.requestLayout()
     }
 
     override fun onPlaying() = onMain { status.visibility = View.GONE }

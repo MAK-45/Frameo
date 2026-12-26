@@ -12,6 +12,7 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -111,6 +112,22 @@ class ContentTest {
         latest.close()
         waiting.join(2000)
         assertFalse("la fermeture débloque l'attente", waiting.isAlive)
+    }
+
+    @Test
+    fun `la derniere image peut etre redemandee`() {
+        val latest = LatestFrame()
+        latest.repeat() // rien à répéter pour l'instant : ne doit pas donner d'image vide
+        MjpegReader(stream(listOf(jpeg(10)), withLength = true).inputStream()).next(latest.writable)
+        latest.publish()
+        val first = latest.take()
+        assertEquals(14, first?.length)
+        latest.repeat()
+        assertSame(first, latest.take())
+        latest.repeat()
+        MjpegReader(stream(listOf(jpeg(20)), withLength = true).inputStream()).next(latest.writable)
+        latest.publish()
+        assertEquals("une nouvelle image passe devant", 24, latest.take()?.length)
     }
 
     @Test

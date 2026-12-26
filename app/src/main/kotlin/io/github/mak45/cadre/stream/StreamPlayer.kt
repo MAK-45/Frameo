@@ -62,6 +62,9 @@ class StreamPlayer(
     /** À appeler avec null avant que la surface disparaisse : attend la fin du dessin en cours. */
     fun setSurface(holder: SurfaceHolder?) = synchronized(surfaceLock) { surface = holder }
 
+    /** Affiche à nouveau la dernière image : la surface a changé, et une page immobile n'en renverra pas de sitôt. */
+    fun redraw() = frames.repeat()
+
     private fun receive() {
         var failures = 0
         while (!stopped) {
@@ -99,14 +102,18 @@ class StreamPlayer(
         val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
         val target = Rect()
         var image: Bitmap? = null
+        var width = 0
+        var height = 0
         while (true) {
             val frame = frames.take() ?: break
             val decoded = decode(frame, options, image) ?: continue
-            if (decoded.width != image?.width || decoded.height != image.height) {
-                listener.onSize(decoded.width, decoded.height)
-            }
             if (decoded !== image) image?.recycle()
             image = decoded
+            if (decoded.width != width || decoded.height != height) {
+                width = decoded.width
+                height = decoded.height
+                listener.onSize(width, height)
+            }
             synchronized(surfaceLock) {
                 val holder = surface ?: return@synchronized
                 // La surface a la taille des images : copie directe, l'agrandissement est fait par le matériel.
@@ -119,19 +126,27 @@ class StreamPlayer(
         image?.recycle()
     }
 
-    /** Décode [frame], dans [reuse] si la taille n'a pas changé. Renvoie null si l'image est abîmée. */
+    /** Décode [frame] dans la mémoire de [reuse], si elle suffit. Renvoie null si l'image est abîmée. */
     private fun decode(frame: JpegFrame, options: BitmapFactory.Options, reuse: Bitmap?): Bitmap? {
+        // Les réglages de l'image précédente feraient échouer la lecture de la taille, ou la fausseraient.
+        options.inBitmap = null
+        options.inSampleSize = 1
         options.inJustDecodeBounds = true
         BitmapFactory.decodeByteArray(frame.bytes, 0, frame.length, options)
         options.inJustDecodeBounds = false
-        if (options.outWidth <= 0 || options.outHeight <= 0) return null
+        val width = options.outWidth
+        val height = options.outHeight
+        if (width <= 0 || height <= 0) return null
         var sample = 1
-        while (options.outWidth / sample > maxWidth * 2 || options.outHeight / sample > maxHeight * 2) sample *= 2
+        while (width / (sample * 2) >= maxWidth && height / (sample * 2) >= maxHeight) sample *= 2
         options.inSampleSize = sample
-        options.inBitmap = reuse?.takeIf {
-            sample == 1 && it.width == options.outWidth && it.height == options.outHeight
+        options.inBitmap = reuse
+        return try {
+            BitmapFactory.decodeByteArray(frame.bytes, 0, frame.length, options)
+        } catch (_: IllegalArgumentException) {
+            options.inBitmap = null // plus grande que la précédente, ou abîmée
+            BitmapFactory.decodeByteArray(frame.bytes, 0, frame.length, options)
         }
-        return BitmapFactory.decodeByteArray(frame.bytes, 0, frame.length, options)
     }
 
     private companion object {

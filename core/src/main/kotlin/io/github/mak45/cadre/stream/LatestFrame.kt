@@ -12,6 +12,7 @@ class LatestFrame {
     private var waiting = JpegFrame()
     private var shown = JpegFrame()
     private var fresh = false
+    private var again = false
     private var closed = false
 
     /** Tampon à remplir. À n'utiliser que depuis le thread réseau. */
@@ -29,13 +30,22 @@ class LatestFrame {
 
     /** Attend une nouvelle image. Elle reste valable jusqu'au prochain appel. Renvoie null après [close]. */
     fun take(): JpegFrame? = synchronized(lock) {
-        while (!fresh && !closed) lock.wait()
+        while (!fresh && !again && !closed) lock.wait()
         if (closed) return null
-        val previous = shown
-        shown = waiting
-        waiting = previous
+        if (fresh) {
+            val previous = shown
+            shown = waiting
+            waiting = previous
+        }
         fresh = false
+        again = false
         shown
+    }
+
+    /** Fait ressortir la dernière image de [take], s'il y en a déjà eu une. */
+    fun repeat() = synchronized(lock) {
+        again = shown.length > 0
+        lock.notifyAll()
     }
 
     fun close() = synchronized(lock) {
