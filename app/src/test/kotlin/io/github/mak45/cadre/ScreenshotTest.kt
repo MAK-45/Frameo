@@ -94,6 +94,10 @@ class ScreenshotTest {
         val target = Bitmap.createBitmap(64, 40, Bitmap.Config.ARGB_8888)
         val broken = folder.newFile("abimee.jpg").apply { writeBytes(byteArrayOf(-1, -40, -1, 0, 12, 34)) }
         assertFalse(PhotoDecoder.decodeInto(broken, "auto", target))
+        val whole = photo("entiere.jpg", 1600, 1000)
+        val cut = folder.newFile("coupee.jpg").apply { writeBytes(whole.readBytes().let { it.copyOf(it.size / 2) }) }
+        assertTrue(PhotoDecoder.decodeInto(whole, "auto", target))
+        assertFalse("sinon la moitié de l'écran serait noire", PhotoDecoder.decodeInto(cut, "auto", target))
         assertFalse(PhotoDecoder.decodeInto(File("absente.jpg"), "auto", target))
     }
 

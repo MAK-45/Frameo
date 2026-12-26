@@ -1,5 +1,6 @@
 package io.github.mak45.cadre
 
+import io.github.mak45.cadre.photos.JpegCheck
 import io.github.mak45.cadre.photos.PhotoFit
 import io.github.mak45.cadre.photos.PhotoIndex
 import org.junit.Assert.assertEquals
@@ -57,6 +58,21 @@ class PhotosTest {
     }
 
     @Test
+    fun `une photo coupee pendant la copie est reconnue`() {
+        val header = bytes(0xFF, 0xD8, 0xFF, 0xE1, 0, 8, 0xFF, 0xD8, 1, 2, 0xFF, 0xD9) // avec une miniature
+        val scan = bytes(0xFF, 0xDA, 0, 4, 1, 2, 9, 0xFF, 0, 9, 0xFF, 0xD0, 9)
+        val end = bytes(0xFF, 0xD9)
+        fun truncated(content: ByteArray) = JpegCheck.isTruncated(card.newFile().apply { writeBytes(content) })
+        assertFalse(truncated(header + scan + end))
+        assertFalse("vidéo d'une photo animée ajoutée après l'image", truncated(header + scan + end + ByteArray(100_000) { 7 }))
+        assertTrue("coupée dans l'image", truncated(header + scan))
+        assertTrue("coupée juste après un FF", truncated(header + scan + bytes(0xFF)))
+        assertTrue("coupée dans l'en-tête", truncated(header.copyOf(9)))
+        assertFalse("un PNG n'est pas concerné", truncated(bytes(0x89, 0x50, 0x4E, 0x47, 1, 2, 3)))
+        assertFalse(truncated(ByteArray(0)))
+    }
+
+    @Test
     fun `une photo n'est jamais decodee beaucoup plus grande que l'ecran`() {
         for ((w, h) in listOf(4000 to 3000, 3000 to 4000, 8000 to 6000, 12000 to 9000, 1920 to 1080, 640 to 480)) {
             val scale = PhotoFit.scale("cover", w, h, 1280, 800)
@@ -80,4 +96,6 @@ class PhotosTest {
     private fun add(vararg paths: String) = paths.forEach {
         File(card.root, it).apply { parentFile.mkdirs(); writeText("x") }
     }
+
+    private fun bytes(vararg values: Int) = ByteArray(values.size) { values[it].toByte() }
 }

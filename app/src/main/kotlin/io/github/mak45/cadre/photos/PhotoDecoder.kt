@@ -10,6 +10,7 @@ import android.graphics.PorterDuff
 import android.graphics.Rect
 import android.media.ExifInterface
 import java.io.File
+import java.io.IOException
 
 /**
  * Décode une photo directement à la taille de l'écran.
@@ -24,7 +25,7 @@ object PhotoDecoder {
     fun decodeInto(file: File, fit: String, target: Bitmap): Boolean {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || !isComplete(file)) return false
 
         val rotation = rotationOf(file)
         val sideways = rotation % 180 != 0
@@ -52,6 +53,12 @@ object PhotoDecoder {
         canvas.drawBitmap(photo, matrix, smooth)
         photo.recycle()
         return true
+    }
+
+    private fun isComplete(file: File) = try {
+        !JpegCheck.isTruncated(file)
+    } catch (_: IOException) {
+        false // la carte vient d'être retirée
     }
 
     /** Fond flou et sombre tiré de la photo, à la place de bandes noires : une miniature étirée suffit. */
