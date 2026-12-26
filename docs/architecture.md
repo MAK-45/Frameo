@@ -84,6 +84,7 @@ Mémoire totale de l'appli, mesurée sur un Android 8.1 émulé :
 |---|---|---|
 | Horloges à plat | 15 Mo | Dessinées au trait, aucune image. Redessinées une fois par minute. La météo suit le même principe |
 | Horloges en relief | 12 à 18 Mo | Et environ 15 Mo pour la puce graphique, par le calcul : trois images de la taille de l'écran, et moins de 3 Mo de textures. Tout est rendu en quittant l'écran |
+| Trains | 14 à 18 Mo | La réponse décrit toute la ligne : elle est lue puis oubliée, seuls les trains du trajet sont gardés |
 | Photos | 24 Mo | Deux images à la taille de l'écran, réutilisées sans fin. La photo d'origine n'est jamais chargée entière |
 | Flux distant | 22 Mo | Trois tampons compressés et une image, réutilisés. Une image en retard est sautée |
 | Page web | environ 150 Mo | Navigateur compris. Détruite dès qu'on quitte l'écran, mais l'appli garde ensuite une trentaine de Mo de plus. Si Android tue la page faute de mémoire, l'appli survit et le dit |
