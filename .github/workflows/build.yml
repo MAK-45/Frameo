@@ -42,6 +42,6 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: renderer/package-lock.json
-      - run: node --test tools/
+      - run: node --test tools/cadre.test.mjs
       - run: npm ci --prefix renderer
       - run: npm test --prefix renderer

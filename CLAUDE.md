@@ -9,11 +9,11 @@ Réponds, commente et documente en **français**, en tutoyant. Les identifiants 
 ## Vérifier son travail
 
 ```bash
-./gradlew check                 # tests Kotlin + lint : à lancer après toute modification de core/ ou app/
-./gradlew assembleRelease       # APK : app/build/outputs/apk/release/app-release.apk
-npm test --prefix renderer      # rendu distant (npm ci --prefix renderer la première fois)
-node --test tools/              # outil ADB, sur un cadre simulé
-./gradlew :core:devServer       # télécommande dans un navigateur du PC, avec un faux cadre
+./gradlew check                    # tests Kotlin + lint : à lancer après toute modification de core/ ou app/
+./gradlew assembleRelease          # APK : app/build/outputs/apk/release/app-release.apk
+npm test --prefix renderer         # rendu distant (npm ci --prefix renderer la première fois)
+node --test tools/cadre.test.mjs   # outil ADB, sur un cadre simulé
+./gradlew :core:devServer          # télécommande dans un navigateur du PC, avec un faux cadre
 ```
 
 Pour un changement visible, ne te contente pas des tests : regarde le résultat. Les captures d'écran des horloges, de la

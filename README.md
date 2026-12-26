@@ -33,7 +33,7 @@ node tools/cadre.mjs restaurer    # tout remettre comme avant
 ./gradlew check assembleRelease   # tests et APK (JDK 17+ et SDK Android)
 ./gradlew :core:devServer         # la télécommande dans un navigateur, avec un faux cadre
 npm ci --prefix renderer && npm test --prefix renderer
-node --test tools/
+node --test tools/cadre.test.mjs
 ```
 
 [Architecture et choix techniques](docs/architecture.md). Le projet est configuré pour Claude Code : `CLAUDE.md` donne le
