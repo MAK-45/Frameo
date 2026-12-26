@@ -75,12 +75,13 @@ class Panels(context: Context, private val app: CadreApp, private val stage: Sta
         val config = app.store.current
         val sheet = Ui.column(context).apply {
             setPadding(dp(24), dp(20), dp(24), dp(20))
-            background = Ui.rounded(Color.argb(0xF2, 0x15, 0x19, 0x21), dp(24).toFloat())
+            background = Ui.rounded(Color.rgb(0x15, 0x19, 0x21), dp(24).toFloat())
             isClickable = true // un appui à côté d'un bouton ne ferme pas le menu
         }
         if (app.safeMode) {
             sheet.add(Ui.text(context, "Mode sans échec : l'affichage a planté plusieurs fois de suite.", 18f, Ui.WARNING), gap = 12)
-            sheet.add(Ui.button(context, "Reprendre l'affichage normal", primary = true) { close(); app.leaveSafeMode() }, gap = 16)
+            val resume = Ui.button(context, "Reprendre l'affichage normal", primary = true) { close(); app.leaveSafeMode() }
+            sheet.add(Ui.row(context).add(resume), gap = 16)
         }
 
         val screens = Ui.row(context)

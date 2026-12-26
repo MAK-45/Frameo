@@ -249,6 +249,11 @@ class AppTest {
         Thread.setDefaultUncaughtExceptionHandler { _, error -> told = error }
         app.onCreate()
         assertTrue(app.safeMode)
+        open()
+        assertEquals("sans-echec", stage.shownScreen)
+        stage.panels.openMenu()
+        settle(500)
+        Captures.save("menu-sans-echec") { stage.draw(it) }
         Thread.getDefaultUncaughtExceptionHandler()!!.uncaughtException(Thread.currentThread(), IllegalStateException("essai"))
         assertEquals("essai", told?.message)
         assertFalse(ShadowProcess.wasKilled(Process.myPid()))
