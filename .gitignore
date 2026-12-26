@@ -1,0 +1,30 @@
+# Compilation
+build/
+.gradle/
+.kotlin/
+local.properties
+*.apk
+*.aab
+
+# Rendu distant
+node_modules/
+
+# Outil ADB : programme téléchargé, état d'origine du cadre, captures
+/platform-tools/
+/.cadre/
+/capture-cadre.png
+
+# Clé de signature personnelle : ne doit jamais être publiée
+/keystore.properties
+*.jks
+
+# Réglages personnels de Claude Code
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Éditeurs et systèmes
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
