@@ -61,7 +61,7 @@ class OverlayView(context: Context, private val app: CadreApp) : View(context) {
             val zone = app.zone
             val now = Calendar.getInstance(zone).apply { timeInMillis = System.currentTimeMillis() }
             y += timeSize * 0.8f
-            canvas.drawText("%d:%02d".format(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE)), x, y, time)
+            canvas.drawText("%02d:%02d".format(now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE)), x, y, time)
             y += lineSize * 1.5f
             canvas.drawText(ClockView.frenchDate(now.timeInMillis, zone), x, y, small)
             y += lineSize * 0.2f
