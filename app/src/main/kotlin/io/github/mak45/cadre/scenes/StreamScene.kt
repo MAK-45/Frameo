@@ -21,6 +21,7 @@ val StreamType = ScreenType(
     id = "stream",
     label = "Flux distant",
     about = "Une page calculée ailleurs (three.js, animations lourdes) ou une caméra : le cadre ne fait qu'afficher les images.",
+    icon = "M5 4 L19 4 A2 2 0 0 1 21 6 L21 15 A2 2 0 0 1 19 17 L5 17 A2 2 0 0 1 3 15 L3 6 A2 2 0 0 1 5 4 Z M10.2 7.8 L14.8 10.5 L10.2 13.2 Z M8.5 20.5 L15.5 20.5",
     fields = listOf(
         Url(
             "url", "Adresse du flux", hint = "http://192.168.1.20:8090/flux/horloge-3d",

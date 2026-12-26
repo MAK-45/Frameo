@@ -26,6 +26,7 @@ val WeatherType = ScreenType(
     id = "weather",
     label = "Météo",
     about = "Temps actuel, prochaines heures et prochains jours.",
+    icon = "M7.5 19 A4 4 0 0 1 7.2 11 A5.5 5.5 0 0 1 17.6 11.8 A3.7 3.7 0 0 1 17.3 19 Z M4.4 9.6 A4.2 4.2 0 0 1 9.6 5 M6.8 2.4 L6.8 1.4 M2.6 4.8 L1.8 4.2 M11 3.8 L11.6 3",
     fields = listOf(
         Choice(
             "detail", "Prévisions",

@@ -92,6 +92,7 @@ class RemoteService(private val app: CadreApp) : FrameControl {
                     .put("count", photos.index.size).put("unreadable", photos.index.unreadable),
             )
             .put("problems", problems)
+            .put("solid", JSONObject().put("rate", app.governor.rate).put("percent", Math.round(app.governor.scale * 100)))
             .put("device", DeviceInfo.read(app))
             .put("lastCrash", CrashLog.read(app))
     }

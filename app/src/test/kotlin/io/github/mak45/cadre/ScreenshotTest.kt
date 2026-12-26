@@ -7,6 +7,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import io.github.mak45.cadre.clock.CLOCK_FACES
+import io.github.mak45.cadre.clock.ClockFace
 import io.github.mak45.cadre.clock.ClockTime
 import io.github.mak45.cadre.clock.Look
 import io.github.mak45.cadre.photos.PhotoDecoder
@@ -39,7 +40,7 @@ class ScreenshotTest {
     private val app get() = RuntimeEnvironment.getApplication() as CadreApp
 
     @Test
-    fun `tous les cadrans, a trois heures difficiles, en paysage et en portrait`() {
+    fun `tous les cadrans plats, a trois heures difficiles, en paysage et en portrait`() {
         val times = listOf(Triple(10, 8, 36), Triple(23, 59, 59), Triple(1, 11, 11))
         val accents = listOf(0xFFFFB454, 0xFF7CC7FF, 0xFFFF8A7A, 0xFF6EE7B7)
         CLOCK_FACES.forEachIndexed { i, choice ->
@@ -47,8 +48,9 @@ class ScreenshotTest {
                 val time = ClockTime(hour, minute, second, "Mercredi 30 septembre")
                 val name = "horloge-${choice.id}-%02d%02d".format(hour, minute)
                 val look = Look(accents[i % accents.size].toInt(), seconds = hour != 1, date = true)
-                Captures.save("$name-paysage") { it.drawColor(Color.BLACK); choice.create(look).draw(it, 1280f, 800f, time) }
-                Captures.save("$name-portrait", 800, 1280) { it.drawColor(Color.BLACK); choice.create(look).draw(it, 800f, 1280f, time) }
+                val face = choice.create(look) as? ClockFace ?: continue // les cadrans en relief demandent une puce graphique
+                Captures.save("$name-paysage") { it.drawColor(Color.BLACK); face.draw(it, 1280f, 800f, time) }
+                Captures.save("$name-portrait", 800, 1280) { it.drawColor(Color.BLACK); face.draw(it, 800f, 1280f, time) }
             }
         }
     }

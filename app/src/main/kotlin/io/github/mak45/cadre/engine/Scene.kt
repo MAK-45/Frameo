@@ -42,9 +42,11 @@ class ScreenType(
     label: String,
     about: String,
     fields: List<Field>,
+    icon: String,
+    plays: Boolean = false,
     /** Ce qui manque pour l'afficher, en une phrase, ou null si tout est prêt. */
     val missing: (CadreApp, Screen) -> String? = { _, _ -> null },
     val create: (Context, CadreApp, Screen) -> Scene,
-) : ScreenKind(id, label, about, fields)
+) : ScreenKind(id, label, about, fields, icon, plays)
 
 val Screen.type: ScreenType get() = kind as ScreenType

@@ -76,6 +76,6 @@ fun defaultConfig(): JSONObject = JSONObject().put(
     "screens",
     JSONArray()
         .put(JSONObject().put("id", "photos-1").put("type", "photos").put("seconds", "600"))
-        .put(JSONObject().put("id", "clock-1").put("type", "clock").put("seconds", "60"))
+        .put(JSONObject().put("id", "clock-1").put("type", "clock").put("seconds", "60").put("face", "flaps"))
         .put(JSONObject().put("id", "weather-1").put("type", "weather").put("seconds", "30")),
 )

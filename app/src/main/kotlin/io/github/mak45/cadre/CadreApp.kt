@@ -11,6 +11,7 @@ import io.github.mak45.cadre.config.defaultConfig
 import io.github.mak45.cadre.engine.SCREEN_TYPES
 import io.github.mak45.cadre.photos.PhotoLibrary
 import io.github.mak45.cadre.remote.RemoteService
+import io.github.mak45.cadre.shape.FrameGovernor
 import io.github.mak45.cadre.system.CrashLog
 import io.github.mak45.cadre.system.StartGuard
 import io.github.mak45.cadre.weather.WeatherRepository
@@ -39,6 +40,9 @@ class CadreApp : Application() {
 
     /** Ce qu'un écran veut retrouver quand il revient dans le défilement (position dans les photos…). */
     val memory = HashMap<String, Any>()
+
+    /** Finesse des horloges en relief. Partagée : ce que la puce graphique sait faire ne se mesure qu'une fois. */
+    val governor = FrameGovernor()
 
     /** L'appli a redémarré en boucle : on n'affiche qu'une horloge jusqu'à ce que quelqu'un reprenne la main. */
     var safeMode = false

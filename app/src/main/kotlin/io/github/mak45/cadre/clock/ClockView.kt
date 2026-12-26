@@ -9,15 +9,39 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-/** Affiche un cadran et le redessine juste quand il faut : à la seconde ou à la minute, pile. */
-class ClockView(context: Context, private val zone: TimeZone, private val everySecond: Boolean, private val face: ClockFace) :
+/** Lit l'heure dans un fuseau horaire. À utiliser sur un seul thread. */
+class ClockReader(private val zone: TimeZone) {
+    private val calendar = Calendar.getInstance(zone)
+    private var day = 0
+    private var date = ""
+
+    fun read(): ClockTime {
+        calendar.timeInMillis = System.currentTimeMillis()
+        // Avec l'année : le cadre n'a pas de pile, et peut passer d'un coup de 1970 à aujourd'hui.
+        val today = calendar.get(Calendar.YEAR) * 1000 + calendar.get(Calendar.DAY_OF_YEAR)
+        if (today != day) {
+            day = today
+            date = ClockView.frenchDate(calendar.timeInMillis, zone)
+        }
+        return ClockTime(calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), calendar.get(Calendar.SECOND), date)
+    }
+
+    /** Millisecondes avant la prochaine seconde, ou la prochaine minute. */
+    fun untilNext(second: Boolean): Long {
+        val period = if (second) 1_000L else 60_000L
+        return period - System.currentTimeMillis() % period + 5
+    }
+}
+
+/** Affiche un cadran à plat et le redessine juste quand il faut : à la seconde ou à la minute, pile. */
+class ClockView(context: Context, zone: TimeZone, private val everySecond: Boolean, private val face: ClockFace) :
     View(context) {
 
-    private val calendar = Calendar.getInstance(zone)
-    private var time = readTime()
+    private val clock = ClockReader(zone)
+    private var time = clock.read()
     private var running = false
     private val tick = Runnable {
-        time = readTime()
+        time = clock.read()
         invalidate()
         scheduleTick()
     }
@@ -34,17 +58,7 @@ class ClockView(context: Context, private val zone: TimeZone, private val everyS
 
     private fun scheduleTick() {
         removeCallbacks(tick)
-        if (!running) return
-        val period = if (everySecond) 1_000L else 60_000L
-        postDelayed(tick, period - System.currentTimeMillis() % period + 5)
-    }
-
-    private fun readTime(): ClockTime {
-        calendar.timeInMillis = System.currentTimeMillis()
-        return ClockTime(
-            calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), calendar.get(Calendar.SECOND),
-            frenchDate(calendar.timeInMillis, zone),
-        )
+        if (running) postDelayed(tick, clock.untilNext(everySecond))
     }
 
     override fun onDraw(canvas: Canvas) {

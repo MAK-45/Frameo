@@ -27,6 +27,7 @@ val WebType = ScreenType(
     id = "web",
     label = "Page web",
     about = "Une page affichée par le cadre lui-même. Pour les pages légères : domotique, agenda, tableau de bord…",
+    icon = "M12 3 A9 9 0 0 1 12 21 A9 9 0 0 1 12 3 Z M12 3 C15.6 6.6 15.6 17.4 12 21 C8.4 17.4 8.4 6.6 12 3 Z M3.4 9.5 L20.6 9.5 M3.4 14.5 L20.6 14.5",
     fields = listOf(
         Url("url", "Adresse", hint = "http://192.168.1.20:3000"),
         Slider("zoom", "Zoom", 50, 200, 10, "%", 100),

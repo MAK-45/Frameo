@@ -5,19 +5,30 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 
-/** Ce que l'utilisateur a choisi pour son horloge. */
-class Look(val accent: Int, val seconds: Boolean, val date: Boolean)
+/** Ce que l'utilisateur a choisi pour son horloge. [bright] et [floating] ne concernent que les cadrans en relief. */
+class Look(
+    val accent: Int, val seconds: Boolean, val date: Boolean, val bright: Boolean = false, val floating: Boolean = false,
+)
 
 /** L'heure à dessiner. [date] est déjà en français, par exemple « Jeudi 25 décembre ». */
-class ClockTime(val hour: Int, val minute: Int, val second: Int, val date: String)
+class ClockTime(val hour: Int, val minute: Int, val second: Int, val date: String) {
+    /** Chiffre numéro [i] de l'heure écrite sur six chiffres : 0 pour les dizaines d'heures, 5 pour les secondes. */
+    fun digit(i: Int): Int {
+        val number = if (i < 2) hour else if (i < 4) minute else second
+        return if (i % 2 == 0) number / 10 else number % 10
+    }
+}
+
+/** Un cadran : dessiné à plat ([ClockFace]) ou en relief ([SolidFace]). */
+sealed interface Dial
 
 /**
- * Un cadran d'horloge. Il ne fait que dessiner : [ClockView] s'occupe du temps qui passe.
+ * Un cadran à plat. Il ne fait que dessiner : [ClockView] s'occupe du temps qui passe.
  *
  * Tout doit être calculé à partir de `width` et `height`, pour marcher en paysage comme en portrait.
  * Créer les [Paint] à la construction, jamais dans [draw].
  */
-abstract class ClockFace(protected val look: Look) {
+abstract class ClockFace(protected val look: Look) : Dial {
     abstract fun draw(canvas: Canvas, width: Float, height: Float, time: ClockTime)
 
     /** Vrai pendant une animation : le cadran est alors redessiné en continu. À garder bref. */
@@ -51,13 +62,27 @@ abstract class ClockFace(protected val look: Look) {
     }
 }
 
-/** Un cadran proposé dans les réglages. */
-class FaceChoice(val id: String, val label: String, val create: (Look) -> ClockFace)
+/**
+ * Un cadran proposé dans les réglages. Sa vignette est `assets/remote/cadran-<id>.jpg`, pour le cadre et le téléphone.
+ *
+ * Les autres valeurs disent quels réglages lui montrer : [hasSeconds], [hasMoods] (sombre ou clair) et [isSolid] (en relief).
+ */
+class FaceChoice(
+    val id: String, val label: String, val hasSeconds: Boolean = true, val hasMoods: Boolean = false, val isSolid: Boolean = false,
+    val create: (Look) -> Dial,
+) {
+    val image = "cadran-$id.jpg"
+}
 
-/** Tous les cadrans. Pour en ajouter un : une classe dans ce dossier, et une ligne ici. */
-val CLOCK_FACES: List<FaceChoice> = listOf(
-    FaceChoice("minimal", "Épurée", ::MinimalFace),
-    FaceChoice("analog", "Aiguilles", ::AnalogFace),
-    FaceChoice("flip", "Volets", ::FlipFace),
-    FaceChoice("words", "En toutes lettres", ::WordsFace),
+/** Pour ajouter un cadran : une classe dans ce dossier, une ligne ici, et sa vignette. */
+val CLOCK_FACES = listOf(
+    FaceChoice("minimal", "Épurée", create = ::MinimalFace),
+    FaceChoice("analog", "Aiguilles", create = ::AnalogFace),
+    FaceChoice("flip", "Volets", create = ::FlipFace),
+    FaceChoice("words", "En toutes lettres", hasSeconds = false, create = ::WordsFace),
+    FaceChoice("flaps", "Volets 3D", hasMoods = true, isSolid = true, create = ::FlapsFace),
+    FaceChoice("drums", "Rouleaux 3D", hasMoods = true, isSolid = true, create = ::DrumsFace),
+    FaceChoice("hands", "Aiguilles 3D", hasMoods = true, isSolid = true, create = ::HandsFace),
+    FaceChoice("blocks", "Blocs 3D", hasMoods = true, isSolid = true, create = ::BlocksFace),
+    FaceChoice("nixie", "Tubes Nixie", isSolid = true, create = ::NixieFace),
 )

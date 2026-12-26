@@ -19,6 +19,8 @@ val PhotosType = ScreenType(
     id = "photos",
     label = "Photos",
     about = "Diaporama de la carte SD.",
+    icon = "M5 5 L19 5 A2 2 0 0 1 21 7 L21 17 A2 2 0 0 1 19 19 L5 19 A2 2 0 0 1 3 17 L3 7 A2 2 0 0 1 5 5 Z M3 16 L8.5 10.5 L13.5 15.5 L16 13 L21 18 M15.2 8.8 A1.2 1.2 0 0 1 17.6 8.8 A1.2 1.2 0 0 1 15.2 8.8",
+    plays = true,
     fields = listOf(
         Folder("folder", "Dossier", help = "Vide : toute la carte."),
         Choice(
