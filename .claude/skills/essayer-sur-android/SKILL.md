@@ -27,6 +27,11 @@ node tools/emulateur.mjs arreter
   `adb shell dumpsys power | grep -E "Display Power|BrightnessOverrideFromWindow"`. Écran noir : `ON` et 0. Écran coupé : `OFF`
   une minute après, et `input tap` ne le rallume pas, `input keyevent KEYCODE_WAKEUP` si.
 - **Redémarrage** : `adb reboot`. L'appli doit revenir seule.
+- **Mise à jour** : dans une copie du projet, mets `http://10.0.2.2:8123` dans `Releases.SITE`. Installe cette version, ajoute un
+  commit, recompile, puis `node tools/publier.mjs <dossier>`. Range ses fichiers en `latest/download/version.json` et
+  `download/v<numéro>/cadre.apk`, sers le tout sur le port 8123, et touche « Chercher maintenant ». Sans
+  `node tools/cadre.mjs automatiser`, Android pose une question avant d'installer. L'émulateur garde ensuite cette version, plus
+  récente que la vraie : `restaurer --desinstaller` avant de remettre celle du projet.
 - Mets un `timeout` devant chaque commande `adb` : elle attend indéfiniment si l'émulateur s'est arrêté.
 
 Ce qu'il ne dit pas : la vitesse (il est bien plus lent que le cadre, surtout en 3D), le Wi-Fi, et les particularités du

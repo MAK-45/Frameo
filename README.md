@@ -17,6 +17,8 @@ root, ni compte, ni serveur, et l'ordinateur ne sert qu'à l'installation. Tout 
 - **Allumage** aux heures de ton choix, avec d'autres heures le week-end, ou tant que quelqu'un y touche. Un doigt rallume
   l'écran.
 - **Flux distant**, facultatif : les images d'une caméra, ou d'une page trop lourde pour le cadre, calculée par un PC.
+- **Mises à jour** : le cadre trouve lui-même les nouvelles versions publiées ici. Il les installe d'un appui, ou
+  [tout seul](docs/installation.md#mettre-à-jour).
 
 Touche l'écran : un menu s'ouvre par-dessus ce qui est affiché, pour passer d'un mode à l'autre. Le téléphone propose la
 même chose, avec un aperçu en direct et tous les réglages. Il suffit de scanner le QR code du cadre, sans rien installer.
@@ -36,6 +38,7 @@ En résumé, une fois l'accès ADB activé sur le cadre :
 ```bash
 node tools/cadre.mjs identifier   # le cadre convient-il ?
 node tools/cadre.mjs installer    # l'appli devient l'écran d'accueil, Frameo reste en place
+node tools/cadre.mjs automatiser  # facultatif : les nouvelles versions s'installent toutes seules
 node tools/cadre.mjs remplacer    # plus tard, quand tout te convient
 node tools/cadre.mjs restaurer    # tout remettre comme avant
 ```
@@ -46,7 +49,7 @@ node tools/cadre.mjs restaurer    # tout remettre comme avant
 ./gradlew check assembleRelease   # tests et APK (JDK 17+ et SDK Android)
 ./gradlew :core:devServer         # la télécommande dans un navigateur, avec un faux cadre
 npm ci --prefix renderer && npm test --prefix renderer
-node --test tools/cadre.test.mjs
+node --test tools/*.test.mjs
 ```
 
 [Architecture et choix techniques](docs/architecture.md). Le projet est configuré pour Claude Code : `CLAUDE.md` donne le

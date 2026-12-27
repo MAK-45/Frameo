@@ -15,7 +15,7 @@ Réponds, commente et documente en **français**, en tutoyant. Les identifiants 
 ./gradlew check                    # tests Kotlin + lint : à lancer après toute modification de core/ ou app/
 ./gradlew assembleRelease          # APK : app/build/outputs/apk/release/app-release.apk
 npm test --prefix renderer         # rendu distant (npm ci --prefix renderer la première fois)
-node --test tools/cadre.test.mjs   # outil ADB, sur un cadre simulé
+node --test tools/*.test.mjs       # outil ADB sur un cadre simulé, et préparation des versions publiées
 ./gradlew :core:devServer          # télécommande dans un navigateur du PC, avec un faux cadre
 ```
 
@@ -30,13 +30,14 @@ le flux, la veille ou l'installation, essaie sur un Android 8.1 émulé : skill 
 
 - `core/` : logique pure, sans Android, donc testée sur le PC. Réglages (`config/`), défilement et allumage (`engine/`),
   serveur de la télécommande (`remote/`), lecture du flux (`stream/`), Open-Meteo (`weather/`), Île-de-France Mobilités
-  (`trains/`), formes en relief, ressorts et pictogrammes (`shape/`).
+  (`trains/`), versions publiées (`update/`), formes en relief, ressorts et pictogrammes (`shape/`).
 - `app/` : l'appli. `engine/Stage.kt` décide de ce qui est affiché, `scenes/` contient un fichier par type d'écran,
   `clock/` un fichier par cadran (`ClockFace` à plat, `SolidFace` en 3D), `gl/` la lumière et la caméra de la 3D, `ui/` le
-  menu et les réglages tactiles, `assets/remote/` la page du téléphone et les vignettes des cadrans.
+  menu et les réglages tactiles, `update/` les mises à jour, `assets/remote/` la page du téléphone et les vignettes des cadrans.
 - `renderer/` : facultatif. Serveur Node à lancer sur un PC : Chromium y fait tourner une page trop lourde pour le cadre, qui
   en reçoit des images. Les horloges n'en ont pas besoin.
-- `tools/` : `cadre.mjs` installe par ADB, `emulateur.mjs` lance un Android 8.1 émulé.
+- `tools/` : `cadre.mjs` installe par ADB, `emulateur.mjs` lance un Android 8.1 émulé, `publier.mjs` prépare chaque version que
+  `.github/workflows/build.yml` publie.
 - `docs/` : tutoriel, matériel, architecture, rendu distant.
 
 ## Matériel visé
@@ -54,8 +55,10 @@ minSdk 23, targetSdk 28 volontaire (accès direct à la carte SD). Détails et i
   formulaire à la main.
 - **La 3D passe par `gl/`, pas par three.js.** Mesuré : dans le navigateur intégré, three.js prend dix fois plus de mémoire et
   de processeur (`docs/architecture.md`). Rien n'est dessiné tant que rien ne bouge.
-- **Aucun service tiers**, sauf Open-Meteo pour la météo et Île-de-France Mobilités pour les trains. Rien ne doit sortir du
-  réseau local sans être demandé.
+- **Aucun service tiers**, sauf Open-Meteo pour la météo, Île-de-France Mobilités pour les trains et GitHub pour les mises à
+  jour. Rien ne doit sortir du réseau local sans être demandé.
+- **`main` part sur le cadre.** Tout ce qui y arrive est publié, et installé par le cadre dans la demi-heure, parfois sans que
+  personne ne le regarde. N'y mets que ce qui a passé tous les contrôles.
 - **Le dépôt est public.** Jamais de photo personnelle, d'adresse IP réelle, de code de télécommande ni de clé.
 
 ## Pièges connus
@@ -67,8 +70,13 @@ minSdk 23, targetSdk 28 volontaire (accès direct à la carte SD). Détails et i
 - Désactiver Frameo peut supprimer le Wi-Fi que Frameo avait enregistré.
 - Écran noir (`BLACK`, sensible au doigt) et écran coupé (`NIGHT_OFF`, qui exige peut-être le bouton du cadre) sont deux choses.
   L'appli ne coupe l'écran que si on l'a demandé.
+- Le numéro de version est l'heure du dernier commit : n'y touche pas à la main. Sans nouveau commit, une appli modifiée garde
+  le même numéro, et une version plus récente publiée sur GitHub la remplacera.
+- Une appli « propriétaire de l'appareil » (`automatiser`) ne peut pas être désinstallée : `restaurer` lui reprend ce rôle d'abord.
 - Si l'écran d'accueil plante, Android oublie son choix et redemande lequel utiliser : `CrashLog` note l'erreur et quitte
   donc l'appli sans le lui signaler.
+- Pour remplacer l'appli, Android la ferme, et peut ressortir l'écran d'accueil d'avant (Frameo) : `ReplacedReceiver` la remet
+  devant.
 - `StreamPlayer` coupe après 30 s sans image. Le serveur de rendu répète donc la dernière toutes les 10 s.
 - La puce graphique du cadre calcule les couleurs avec une dizaine de bits, celle d'un PC non : un `mediump` trop juste ne se
   voit que sur le cadre. Garde des valeurs proches de 1 dans les programmes de `gl/`.
@@ -82,4 +90,5 @@ minSdk 23, targetSdk 28 volontaire (accès direct à la carte SD). Détails et i
 
 ## Git
 
-Messages de commit en français, à l'impératif, une idée par commit. Ne pousse pas sur `main` sans qu'on te le demande.
+Messages de commit en français, à l'impératif, une idée par commit. Leur titre s'affiche sur le cadre, dans ce qu'apporte une
+nouvelle version : écris-le pour quelqu'un qui ne programme pas. Ne pousse pas sur `main` sans qu'on te le demande.

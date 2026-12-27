@@ -10,6 +10,8 @@
                                  ▲
  Téléphone ──► HttpServer ► RemoteApi        PC : renderer/ ──images──► StreamScene
                          Île-de-France Mobilités ► TrainRepository ───► TrainsScene
+
+ Branche main ► GitHub : tests, puis version publiée ──► Updater ──► Android remplace l'appli
 ```
 
 - **`ConfigStore`** garde tous les réglages dans un fichier JSON. Toute modification, d'où qu'elle vienne, passe par
@@ -66,6 +68,23 @@ d'un bouton, et d'un double appui sur certains modèles seulement. L'appli garde
 minimum de lumière, sans scène en mémoire ni minuteur à court terme. Couper pour de bon reste un choix (« Écran coupé »).
 `SleepPolicy` en décide à partir des heures fixes et du temps écoulé depuis le dernier contact.
 
+**Des mises à jour sans serveur à tenir.** GitHub compilait déjà chaque changement : pour `main`, il en fait aussi une version
+publiée. `tools/publier.mjs` y joint `version.json` : son numéro, sa taille, et les titres des commits, que le cadre affiche. Le
+numéro est l'heure du dernier commit : personne n'a à le changer, et comparer deux nombres suffit à savoir si une version est
+plus récente. Le cadre lit une adresse fixe (`releases/latest/download/version.json`), pas l'API de GitHub, dont le nombre de
+demandes est limité.
+
+**S'installer sans demander, sans root.** Android 8.1 demande un accord à chaque installation, sauf à l'appli « propriétaire de
+l'appareil ». `automatiser` donne ce rôle à l'appli, qui ne se sert d'aucun de ses autres pouvoirs. Elle seule peut le rendre
+sans réinitialiser le cadre : `restaurer` le lui demande, par un message que seul ADB peut envoyer (`DisownReceiver`).
+`Updater` attend que personne ne regarde (`SleepPolicy.canRestart`), et n'essaie seul chaque version qu'une fois : refusée, elle
+attend un appui sur « Installer » au lieu d'être téléchargée sans fin.
+
+**Des autorités de certification livrées avec l'appli.** Un Android de 2017 ne connaît pas les autorités créées depuis, dont
+GitHub peut se mettre à dépendre du jour au lendemain. Le cadre ne pourrait alors plus se mettre à jour pour s'en remettre.
+`res/raw/autorites.pem` en ajoute quinze, prises dans la liste de Mozilla : Let's Encrypt, Sectigo, DigiCert, Google, GlobalSign,
+Microsoft et Certainly. À partir d'Android 7, tous les échanges de l'appli en profitent.
+
 **`targetSdk 28`.** À partir de 29, Android interdit de lire librement la carte SD. L'appli ne passe pas par le Play Store :
 rien n'oblige à monter plus haut.
 
@@ -101,6 +120,11 @@ Mémoire totale de l'appli, mesurée sur un Android 8.1 émulé :
 - **Plantage** : l'erreur est notée, visible dans « Infos », et l'appli redémarre aussitôt.
 - **Plantages répétés** : après 4 démarrages en 3 minutes, `StartGuard` passe en mode sans échec. Seule une horloge
   s'affiche, le menu et la télécommande restent accessibles pour retirer l'écran fautif.
+- **Nouvelle version qui plante** : le mode sans échec continue à chercher des mises à jour, et la suivante remet le cadre en
+  route. Les plantages d'avant une mise à jour ne comptent plus contre elle.
+- **Mise à jour interrompue** : Android ne remplace l'appli que si l'APK est entier et signé avec la même clé.
+- **Mise à jour réussie** : pour remplacer l'appli, Android la ferme, et peut ressortir l'écran d'accueil d'avant, celui de
+  Frameo. La nouvelle version repasse devant dès qu'elle est en place (`ReplacedReceiver`).
 - **Puce graphique qui refuse la 3D** : l'horloge épurée remplace l'horloge en relief.
 - **Photo illisible ou coupée** pendant la copie : sautée.
 - **Coupure de courant** : les réglages sont écrits à côté puis renommés. Un fichier abîmé est mis de côté.
@@ -115,10 +139,10 @@ chiffres tiré au hasard à la première utilisation, et ralentit après plusieu
 
 | Route | |
 |---|---|
-| `GET /api/state` | Ce qui est affiché, photos trouvées, mémoire, fluidité des horloges 3D, dernière erreur |
+| `GET /api/state` | Ce qui est affiché, photos trouvées, mises à jour, mémoire, fluidité des horloges 3D, dernière erreur |
 | `GET /api/schema` | Description de tous les réglages et types d'écran |
 | `GET /api/config`, `PATCH /api/config` | Lire et modifier, partiellement |
-| `POST /api/action` | `next`, `previous`, `pause`, `resume`, `wake`, `leaveSafeMode` |
+| `POST /api/action` | `next`, `previous`, `pause`, `resume`, `wake`, `leaveSafeMode`, `searchUpdate`, `installUpdate` |
 | `GET /api/preview.jpg` | Capture de ce que montre le cadre |
 | `GET /api/folders`, `GET /api/places?q=` | Dossiers de la carte, recherche de ville |
 
@@ -136,8 +160,10 @@ La liaison n'est pas chiffrée : elle est prévue pour ton réseau local. N'ouvr
 ## Clé de signature
 
 Les APK sont signés avec `app/cle-dev.keystore`, une clé **publique** : celui de GitHub et ceux que tu compiles sont
-interchangeables. En contrepartie, elle ne protège pas d'une fausse mise à jour, même s'il faudrait déjà avoir accès au
-cadre pour l'installer. Pour utiliser ta propre clé, à la racine du dépôt :
+interchangeables, et le plus récent remplace l'autre. En contrepartie, elle ne prouve pas d'où vient une mise à jour. Ce qui
+protège le cadre, c'est qu'il ne les prend qu'à l'adresse de ce dépôt (`Releases.SITE`), par une liaison chiffrée.
+
+Pour utiliser ta propre clé, à la racine du dépôt :
 
 ```bash
 keytool -genkeypair -keystore ma-cle.jks -alias cadre -keyalg RSA -keysize 2048 -validity 10000
@@ -152,4 +178,5 @@ alias=cadre
 ```
 
 Git ignore ces deux fichiers : garde-en une copie ailleurs. Android refuse de remplacer une appli par une autre signature,
-il faut donc désinstaller l'ancienne une fois, et ses réglages sont perdus.
+il faut donc désinstaller l'ancienne une fois, et ses réglages sont perdus. Pour la même raison, les versions publiées par
+GitHub ne peuvent plus s'installer sur ce cadre : choisis « Ne pas chercher » dans Réglages → Mises à jour.

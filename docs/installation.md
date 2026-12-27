@@ -67,8 +67,8 @@ quoi vérifier.
 
 ## 5. Récupérer l'appli
 
-Le plus simple : connecte-toi à GitHub, puis sur la page du dépôt, onglet **Actions**, ouvre la dernière exécution réussie
-de « Build ». Télécharge `cadre-apk` en bas de page, décompresse-le, et place `cadre.apk` à la racine du dépôt.
+Le plus simple : ouvre la [dernière version publiée](https://github.com/MAK-45/Frameo/releases/latest), télécharge
+`cadre.apk`, et place-le à la racine du dépôt.
 
 Pour la compiler toi-même, il faut un JDK 17 ou plus et le SDK Android, que
 [Android Studio](https://developer.android.com/studio) installe pour toi :
@@ -182,7 +182,33 @@ toucher l'écran relance les 20 minutes. Les trains ne défilent pas avec le res
 
 ## Mettre à jour
 
-Récupère le nouvel `cadre.apk` et relance `node tools/cadre.mjs installer`. Tes réglages sont conservés.
+**Le cadre s'en occupe, sans PC.** Tous les quarts d'heure, il regarde sur GitHub si une nouvelle version est publiée. Son
+menu et la page du téléphone affichent alors « Nouvelle version » : touche « Installer », puis réponds « Installer » à
+Android, sur l'écran du cadre. L'appli s'arrête une quinzaine de secondes, puis revient avec tes réglages.
+
+**Pour ne plus rien avoir à toucher**, branche le cadre une dernière fois au PC :
+
+```bash
+node tools/cadre.mjs automatiser
+```
+
+Les nouvelles versions s'installent alors toutes seules, une fois que personne n'a touché au cadre ni à la page du téléphone
+depuis 2 minutes. Jamais quand l'écran est noir, ni pendant tes 20 minutes de trains. Android n'accorde ce droit qu'à l'appli
+« propriétaire » de l'appareil : la commande lui donne ce rôle, et `restaurer` le lui reprend. Si un compte est enregistré sur
+le cadre, Android refuse : la commande te dit alors quoi faire.
+
+Dans Réglages → **Mises à jour** : la version du cadre, ce que change la nouvelle, « Chercher maintenant », et le choix entre
+« Les installer », « Me prévenir » et « Ne pas chercher ».
+
+- **D'où viennent les versions ?** Chaque changement de la branche `main` de ce dépôt est compilé, testé et publié en quelques
+  minutes. Le dépôt doit rester public : le cadre n'a pas de compte GitHub.
+- **Qui peut changer l'appli de ton cadre ?** Toute personne qui peut écrire sur `main`. Protège donc ton compte GitHub par la
+  [double authentification](https://docs.github.com/fr/authentication/securing-your-account-with-two-factor-authentication-2fa).
+- **Une nouvelle version plante ?** Le cadre se met en sécurité, avec une simple horloge, et continue à chercher : la version
+  suivante le répare.
+- **Revenir à la version d'avant** : annule le changement sur `main`. Cela publie une nouvelle version, sans lui. Le cadre
+  n'installe jamais une version plus ancienne que la sienne.
+- **Depuis le PC, comme avant** : télécharge `cadre.apk` et relance `node tools/cadre.mjs installer`.
 
 ## Revenir en arrière
 
@@ -190,6 +216,8 @@ Récupère le nouvel `cadre.apk` et relance `node tools/cadre.mjs installer`. Te
 node tools/cadre.mjs restaurer                  # Frameo revient, l'appli reste installée
 node tools/cadre.mjs restaurer --desinstaller   # comme si rien ne s'était passé
 ```
+
+Les deux annulent aussi `automatiser` et `remplacer`.
 
 En dernier recours, le bouton RESET sous le pied, ou la réinitialisation dans les réglages d'Android, remet le cadre à
 neuf : rien n'a été modifié dans son système.
@@ -209,4 +237,5 @@ neuf : rien n'a été modifié dans son système.
 | Je suis coincé dans les réglages d'Android | Touche « ← Retour au cadre » en bas de l'écran, ou attends 10 minutes sans rien toucher |
 | L'écran est noir | Pose un doigt dessus. S'il ne réagit pas, « Rallumer » sur la page du téléphone. Puis regarde Réglages → Allumage |
 | L'appli n'affiche plus qu'une horloge | Elle a planté plusieurs fois de suite et s'est mise en sécurité. Le menu propose de reprendre, et Infos montre l'erreur |
+| Une nouvelle version ne s'installe pas | Réglages → Mises à jour dit pourquoi. En dernier recours, installe-la depuis le PC : télécharge `cadre.apk`, puis `node tools/cadre.mjs installer` |
 | Comprendre une erreur | `node tools/cadre.mjs journal`, ou l'onglet Infos sur le téléphone |

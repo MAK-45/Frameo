@@ -1,7 +1,7 @@
 ---
 name: installer-cadre
 description: Compile l'appli et l'installe sur le cadre branché en USB.
-argument-hint: "[installer | remplacer | restaurer]"
+argument-hint: "[installer | automatiser | remplacer | restaurer]"
 disable-model-invocation: true
 ---
 
@@ -17,7 +17,9 @@ Demande : $ARGUMENTS (vide = installer)
    `docs/appareil.md`.
 5. Fais afficher une horloge 3D pendant deux changements de minute, puis lis « Horloges en relief » dans Réglages → Infos :
    images par seconde et finesse. Personne ne les a encore mesurées sur un vrai cadre, note-les dans `docs/appareil.md`.
-6. `remplacer` et `restaurer` seulement si c'est demandé. Avant `remplacer`, rappelle que le Wi-Fi peut être à
+6. Dis que les versions suivantes arrivent par le Wi-Fi dès qu'elles sont sur `main`, et que `automatiser` évite d'avoir à les
+   accepter une par une. Ne le lance que si c'est demandé.
+7. `remplacer` et `restaurer` seulement si c'est demandé. Avant `remplacer`, rappelle que le Wi-Fi peut être à
    ressaisir. Après, attends la fin de la commande avant tout redémarrage.
 
 Jamais de `adb root`, de `su`, de `remount` ni de mode fastboot, même si le cadre l'accepte.

@@ -8,8 +8,8 @@ quelques secondes : corrige alors ce fichier.
 
 En attendant, l'appli a été essayée sur un Android 8.1 émulé, avec le même écran : photos de la carte SD, retrait de la
 carte, extinction et rallumage à heures fixes, écran noir après les trains et réveil au doigt, redémarrage, menu tactile,
-horloges 3D, télécommande, flux distant, page web, réglages d'Android et retour, remplacement d'une fausse appli Frameo puis
-retour en arrière.
+horloges 3D, télécommande, flux distant, page web, réglages d'Android et retour, mise à jour avec et sans accord, remplacement
+d'une fausse appli Frameo puis retour en arrière.
 
 Ce qui n'a encore jamais été vu en vrai (à rayer au fur et à mesure) :
 
@@ -21,6 +21,8 @@ Ce qui n'a encore jamais été vu en vrai (à rayer au fur et à mesure) :
 - Les prévisions d'Open-Meteo lues en direct. La recherche de ville a marché, mais le service refusait les prévisions à
   l'adresse partagée du cloud (quota du jour dépassé). Leur lecture est testée sur une réponse d'exemple.
 - La télécommande sur un vrai téléphone : elle n'a été essayée que sur des téléphones simulés.
+- Les mises à jour prises sur le vrai GitHub par le cadre : l'émulateur les a reçues d'un faux GitHub, qui renvoie d'une
+  adresse à l'autre comme le vrai. Et la commande `automatiser` sur un cadre Frameo, où le fabricant a pu ajouter un compte.
 - Les trains demandés par le cadre lui-même : l'appli n'a été essayée qu'avec une vraie réponse enregistrée. Depuis le cloud,
   le pare-feu d'Île-de-France Mobilités laisse passer `curl`, mais prend pour un robot une demande qui se présente comme un
   appareil Android. On ne sait pas encore s'il fait pareil chez toi. Si c'est le cas, l'écran le dit : « prend le cadre pour
@@ -73,7 +75,7 @@ D'autres cadres vendus sous la marque Frameo tournent sous Android 6, 10 ou 11. 
 | Débrancher dans les 10 s annule la désactivation | `remplacer` attend 15 s et contrôle le résultat |
 | Une mise à jour de Frameo pourrait reprendre l'écran d'accueil | `remplacer` la désactive, elle ne se met alors plus à jour |
 | Frameo n'assure pas d'aide pour l'accès ADB | Rien n'est modifié dans le système. Le bouton RESET remet tout à neuf |
-| Android 6 : la météo et les trains peuvent échouer, ses certificats sont trop anciens | Le reste fonctionne |
+| Android 6 : la météo, les trains et les mises à jour peuvent échouer, ses certificats sont trop anciens | Le reste fonctionne, et l'appli se met à jour depuis le PC |
 
 ## Sources
 
