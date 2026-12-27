@@ -2,13 +2,8 @@ package io.github.mak45.cadre
 
 import android.os.Looper
 import android.os.SystemClock
-import android.view.MotionEvent
-import android.view.View
-import android.view.ViewGroup
-import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import android.widget.TextView
 import io.github.mak45.cadre.engine.ScreenMode
-import io.github.mak45.cadre.engine.Stage
 import io.github.mak45.cadre.remote.HttpServer
 import io.github.mak45.cadre.remote.Response
 import io.github.mak45.cadre.trains.Trouble
@@ -22,27 +17,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.android.controller.ActivityController
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.TimeUnit
 
 /** L'écran Trains dans l'appli entière, face à un faux Île-de-France Mobilités. Rien ne va sur Internet. */
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [27], qualifiers = "w1280dp-h800dp-land-mdpi", instrumentedPackages = ["io.github.mak45.cadre"])
-class TrainsScreenTest {
-    private val app get() = RuntimeEnvironment.getApplication() as CadreApp
-    private val stage: Stage get() = app.remote.display!!
-    private var controller: ActivityController<MainActivity>? = null
-
+class TrainsScreenTest : FrameTest() {
     /** Clés reçues par le faux serveur, une par demande. */
     private val keys = CopyOnWriteArrayList<String?>()
     private var answer: () -> Response = ::timetable
@@ -62,12 +42,7 @@ class TrainsScreenTest {
     }
 
     @After
-    fun close() {
-        controller?.pause()?.stop()?.destroy()
-        app.store.update(JSONObject("""{"remote":{"enabled":false}}"""))
-        app.network.submit {}.get()
-        server.stop()
-    }
+    fun stopServer() = server.stop()
 
     @Test
     fun `depuis le menu, il ne manque que la cle, et les trains arrivent des qu'elle est collee`() {
@@ -246,18 +221,6 @@ class TrainsScreenTest {
         assertEquals(2, left())
     }
 
-    private val window get() = controller!!.get().window
-    private fun keepsScreenOn() = window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0
-
-    /** Un doigt au milieu de l'écran. */
-    private fun tap() {
-        val time = SystemClock.uptimeMillis()
-        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-            stage.dispatchTouchEvent(MotionEvent.obtain(time, time + 40, action, stage.width / 2f, stage.height / 2f, 0))
-        }
-        settle(400)
-    }
-
     /** Ouvre l'appli avec une horloge et un écran Trains. [end] complète ses réglages, et la liste des écrans. */
     private fun show(end: String = "}]}", pinned: String = "trains-1") {
         val screens = """[{"id":"clock-1","type":"clock"},{"id":"trains-1","type":"trains","key":"$KEY"$end"""
@@ -270,34 +233,6 @@ class TrainsScreenTest {
         app.store.update(JSONObject().put("pinned", id))
         settle(1_000)
         assertEquals(id, stage.shownScreen)
-    }
-
-    private fun open() {
-        controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        settle(1_000)
-    }
-
-    /** Laisse passer [ms] sur le thread principal, en attendant les réponses du faux serveur. */
-    private fun settle(ms: Long) {
-        val steps = maxOf(4, ms / 5_000)
-        for (i in 1..steps) {
-            app.network.submit {}.get()
-            app.disk.submit {}.get()
-            shadowOf(Looper.getMainLooper()).idleFor(ms / steps, TimeUnit.MILLISECONDS)
-        }
-        app.network.submit {}.get() // une demande vient peut-être de partir
-        shadowOf(Looper.getMainLooper()).idle()
-    }
-
-    private fun press(label: String) {
-        find(stage.panels) { it.isClickable && it.contentDescription == label }!!.performClick()
-        settle(1_000)
-    }
-
-    private fun find(view: View, matches: (View) -> Boolean): View? = when {
-        matches(view) -> view
-        view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), matches) }
-        else -> null
     }
 
     /** Un omnibus à 14:51, un direct à 14:53 et un train dans l'autre sens : une heure de moins en temps universel. */

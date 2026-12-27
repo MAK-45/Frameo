@@ -1,7 +1,6 @@
 package io.github.mak45.cadre
 
 import android.Manifest
-import android.app.Activity
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.graphics.Bitmap
@@ -14,7 +13,6 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import android.widget.TextView
@@ -23,7 +21,6 @@ import io.github.mak45.cadre.clock.ClockView
 import io.github.mak45.cadre.clock.SolidView
 import io.github.mak45.cadre.engine.SCREEN_TYPES
 import io.github.mak45.cadre.engine.ScreenMode
-import io.github.mak45.cadre.engine.Stage
 import io.github.mak45.cadre.engine.type
 import io.github.mak45.cadre.scenes.ClockScene
 import io.github.mak45.cadre.scenes.StreamScene
@@ -32,7 +29,6 @@ import io.github.mak45.cadre.system.StartGuard
 import io.github.mak45.cadre.ui.MenuMemory
 import io.github.mak45.cadre.ui.OverlayView
 import org.json.JSONObject
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -40,14 +36,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.Robolectric
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowProcess
 import org.robolectric.shadows.ShadowSettings
@@ -55,34 +45,15 @@ import org.robolectric.shadows.ShadowWindowManagerImpl
 import java.io.File
 import java.net.Socket
 import java.util.Calendar
-import java.util.concurrent.TimeUnit
 
-/**
- * L'appli entière, sur les versions d'Android rencontrées sur ces cadres. Aucun de ces tests n'utilise Internet.
- *
- * `instrumentedPackages` : sans lui, `System.currentTimeMillis()` donnerait l'heure réelle et non l'heure simulée.
- */
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [27, 30], qualifiers = "w1280dp-h800dp-land-mdpi", instrumentedPackages = ["io.github.mak45.cadre"])
-class AppTest {
-    private val app get() = RuntimeEnvironment.getApplication() as CadreApp
-    private val stage: Stage get() = app.remote.display!!
-    private var controller: ActivityController<MainActivity>? = null
-
+/** L'appli entière, sur les versions d'Android rencontrées sur ces cadres. */
+@Config(sdk = [27, 30])
+class AppTest : FrameTest() {
     @Before
     fun prepare() {
         clockAt(18, 7)
         shadowOf(app).grantPermissions(Manifest.permission.READ_EXTERNAL_STORAGE)
         app.photos.rescan()
-    }
-
-    @After
-    fun close() {
-        controller?.pause()?.stop()?.destroy()
-        app.store.update(JSONObject("""{"remote":{"enabled":false}}"""))
-        app.network.submit {}.get()
-        assertEquals("aucune erreur, même sur un thread secondaire", "", crashReport())
     }
 
     @Test
@@ -268,7 +239,7 @@ class AppTest {
         settle(1_500)
         assertFalse(stage.panels.isOpen)
         assertEquals("clock-1", stage.shownScreen)
-        assertEquals(0.4f, activity().window.attributes.screenBrightness, 0.001f)
+        assertEquals(0.4f, window.attributes.screenBrightness, 0.001f)
     }
 
     @Test
@@ -286,7 +257,7 @@ class AppTest {
         settle(3 * 60_000)
         assertEquals(night, stage.shownMode)
         assertEquals(on, keepsScreenOn())
-        assertEquals("la lumière au plus bas", 0f, activity().window.attributes.screenBrightness, 0f)
+        assertEquals("la lumière au plus bas", 0f, window.attributes.screenBrightness, 0f)
         assertEquals("plus aucune scène en mémoire", "", stage.shownScreen)
         stage.stayAwake()
         settle(1_500)
@@ -398,16 +369,6 @@ class AppTest {
         shadowOf(app.packageManager).installPackage(frameo)
     }
 
-    private fun crashFile() = File(app.filesDir, "derniere-erreur.txt")
-    private fun crashReport() = crashFile().let { if (it.exists()) it.readText() else "" }
-
-    private fun open() {
-        controller = Robolectric.buildActivity(MainActivity::class.java).setup()
-        settle(2_000)
-    }
-
-    private fun configure(json: String) = app.store.update(JSONObject(json))
-
     /** Envoie une requête comme le ferait la page du téléphone. Renvoie la première ligne de la réponse. */
     private fun phone(method: String, path: String, body: String = ""): String {
         val pin = app.store.current["remote"].text("pin")
@@ -420,14 +381,6 @@ class AppTest {
         }
     }
 
-    /** Attend les travaux de fond, puis laisse passer [ms] sur le thread principal. */
-    private fun settle(ms: Long) {
-        repeat(4) {
-            app.disk.submit {}.get()
-            shadowOf(Looper.getMainLooper()).idleFor(ms / 4, TimeUnit.MILLISECONDS)
-        }
-    }
-
     /** Règle l'heure simulée, et la renvoie : dans ce fichier, `System.currentTimeMillis()` donne l'heure réelle. */
     private fun clockAt(hour: Int, minute: Int): Long {
         val paris = java.util.TimeZone.getTimeZone("Europe/Paris")
@@ -436,25 +389,7 @@ class AppTest {
         return time
     }
 
-    private fun find(view: View, matches: (View) -> Boolean): View? = when {
-        matches(view) -> view
-        view is ViewGroup -> (0 until view.childCount).firstNotNullOfOrNull { find(view.getChildAt(it), matches) }
-        else -> null
-    }
-
-    /** Ce qu'on toucherait pour [label] : le bouton lui-même, ou la ligne qui porte ce texte. */
-    private fun labelled(label: String) =
-        find(stage.panels) { it.isClickable && (it.contentDescription == label || (it as? TextView)?.text == label) }
-            ?: find(stage.panels) { it.isClickable && it != stage.panels.getChildAt(0) && find(it) { text -> (text as? TextView)?.text == label } != null }
-
-    private fun press(label: String) {
-        labelled(label)!!.performClick()
-        settle(1_000)
-    }
-
     private fun exactly(size: Int) = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)
-    private fun activity(): Activity = controller!!.get()
-    private fun keepsScreenOn() = activity().window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0
 
     private fun photo(file: File, color: Int) {
         file.parentFile!!.mkdirs()
