@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
 
+# Deux changements rapprochés d'une même branche : seul le dernier compte.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -13,17 +18,19 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # les commits donnent le numéro de la version, et la liste de ses changements
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
           cache: gradle
       - run: ./gradlew check assembleRelease --console=plain
-      - run: cp app/build/outputs/apk/release/app-release.apk cadre.apk
+      - run: node tools/publier.mjs publication
       - uses: actions/upload-artifact@v6
         with:
           name: cadre-apk
-          path: cadre.apk
+          path: publication/
           if-no-files-found: error
       - uses: actions/upload-artifact@v6
         if: always()
@@ -44,6 +51,29 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: renderer/package-lock.json
-      - run: node --test tools/cadre.test.mjs
+      - run: node --test tools/*.test.mjs
       - run: npm ci --prefix renderer
       - run: npm test --prefix renderer
+
+  # Chaque changement de main devient une version, que les cadres trouvent et installent.
+  publier:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [appli, outils]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: cadre-apk
+      - run: |
+          version="v$(jq .code version.json)"
+          # Compilation relancée : c'est déjà fait. Un brouillon, lui, vient d'une publication interrompue.
+          if [ "$(gh release view "$version" --json isDraft --jq .isDraft)" != false ]; then
+            gh release create "$version" cadre.apk version.json --target "$GITHUB_SHA" --latest \
+              --title "$(jq -r .title version.json)" --notes-file notes.md
+          fi

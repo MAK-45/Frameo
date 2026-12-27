@@ -9,10 +9,11 @@ local.properties
 # Rendu distant
 node_modules/
 
-# Outil ADB : programme téléchargé, état d'origine du cadre, captures
+# Outils : programme téléchargé, état d'origine du cadre, captures, version à publier
 /platform-tools/
 /.cadre/
 /capture-cadre.png
+/publication/
 
 # Clé de signature personnelle : ne doit jamais être publiée
 /keystore.properties
