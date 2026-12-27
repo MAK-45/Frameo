@@ -21,8 +21,9 @@ Ce qui n'a encore jamais été vu en vrai (à rayer au fur et à mesure) :
 - Les prévisions d'Open-Meteo lues en direct. La recherche de ville a marché, mais le service refusait les prévisions à
   l'adresse partagée du cloud (quota du jour dépassé). Leur lecture est testée sur une réponse d'exemple.
 - La télécommande sur un vrai téléphone : elle n'a été essayée que sur des téléphones simulés.
-- Les mises à jour prises sur le vrai GitHub par le cadre : l'émulateur les a reçues d'un faux GitHub, qui renvoie d'une
-  adresse à l'autre comme le vrai. Et la commande `automatiser` sur un cadre Frameo, où le fabricant a pu ajouter un compte.
+- Les mises à jour prises par le cadre lui-même : l'émulateur en a installé une vraie, publiée sur GitHub, mais à travers le
+  réseau du cloud, qui remplace le certificat de GitHub par le sien. Et la commande `automatiser` sur un cadre Frameo, où le
+  fabricant a pu ajouter un compte.
 - Les trains demandés par le cadre lui-même : l'appli n'a été essayée qu'avec une vraie réponse enregistrée. Depuis le cloud,
   le pare-feu d'Île-de-France Mobilités laisse passer `curl`, mais prend pour un robot une demande qui se présente comme un
   appareil Android. On ne sait pas encore s'il fait pareil chez toi. Si c'est le cas, l'écran le dit : « prend le cadre pour
