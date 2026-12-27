@@ -119,7 +119,7 @@ class Screen(val id: String, val kind: ScreenKind, val values: Values) {
             ),
             Choice(
                 "after", "Au réveil", listOf(Option("photos", "Photos"), Option("before", "Écran d'avant")), default = "photos",
-                help = "Si les écrans défilaient, le défilement reprend.",
+                help = "Si les écrans défilaient, ils reprennent, photos en premier.",
             ),
         )
 

@@ -34,6 +34,16 @@ class EngineTest {
     }
 
     @Test
+    fun `quand l'ecran s'allume, le defilement commence par les photos`() {
+        val clockFirst = config.merge(json("""{"screens":[{"id":"clock-1","type":"clock"},{"id":"photos-1","type":"photos"}]}"""))
+        assertEquals("photos-1", everything.choose(clockFirst, null)?.id)
+        assertEquals("ensuite, chacun son tour", "clock-1", everything.choose(clockFirst, "clock-1")?.id)
+        assertEquals("sans photo à montrer", "clock-1", withoutPhotos.choose(clockFirst, null)?.id)
+        val withoutThem = clockFirst.merge(clockFirst.change("photos-1", "enabled", false))
+        assertEquals("hors du défilement", "clock-1", everything.choose(withoutThem, null)?.id)
+    }
+
+    @Test
     fun `un ecran sans contenu est saute`() {
         assertEquals("clock-1", withoutPhotos.choose(config, null)?.id)
         assertEquals("clock-1", withoutPhotos.step(config, "weather-1", 1)?.id)
@@ -63,7 +73,7 @@ class EngineTest {
         }
         assertEquals("photos-1", home(before = "photos-1"))
         assertEquals("même si l'horloge était à l'écran", "photos-1", home(before = "clock-1"))
-        assertEquals("le défilement commence par les photos", "", home(before = ""))
+        assertEquals("le défilement reprend", "", home(before = ""))
         assertEquals("sans photo à montrer, mieux vaut l'horloge", "clock-1", home(before = "clock-1", playlist = withoutPhotos))
         assertEquals("clock-1", home(before = "clock-1", after = "before"))
         assertEquals("quelqu'un vient de choisir autre chose", "clock-1", everything.home(config.merge(json("""{"pinned":"clock-1"}"""))))

@@ -14,6 +14,8 @@ class Playlist(private val canShow: (Screen) -> Boolean) {
     /** L'écran à montrer maintenant : celui en cours s'il convient encore, sinon le meilleur remplaçant. */
     fun choose(config: Config, currentId: String?): Screen? {
         config.screen(config.pinned)?.let { return it }
+        // L'écran s'allume : un cadre photo commence par les photos, où qu'elles soient dans la liste.
+        if (currentId == null) config.screens.firstOrNull { it.kind.id == PHOTOS && isCandidate(it) }?.let { return it }
         val current = currentId?.let(config::screen)
         return if (current != null && isCandidate(current)) current else step(config, currentId, 1)
     }
@@ -38,11 +40,15 @@ class Playlist(private val canShow: (Screen) -> Boolean) {
     fun home(config: Config): String {
         val passing = config.screen(config.pinned)?.takeIf { it.kind.isPassing } ?: return config.pinned
         if (config.before.isEmpty() || passing.values.text("after") == "before") return config.before
-        return config.screens.firstOrNull { it.kind.id == "photos" && canShow(it) }?.id ?: config.before
+        return config.screens.firstOrNull { it.kind.id == PHOTOS && canShow(it) }?.id ?: config.before
     }
 
     /** Vrai s'il y a au moins deux écrans à faire défiler. */
     fun rotates(config: Config): Boolean = config.pinned.isEmpty() && config.screens.count(::isCandidate) > 1
 
     private fun isCandidate(screen: Screen) = screen.enabled && canShow(screen)
+
+    private companion object {
+        const val PHOTOS = "photos"
+    }
 }
