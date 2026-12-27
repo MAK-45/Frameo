@@ -68,6 +68,12 @@ async function save(change) {
   refreshPreviewSoon();
 }
 
+/** Affiche un écran sur le cadre, ou le défilement (""). S'il est éteint, il se rallume, même si c'était déjà cet écran-là. */
+async function display(id, change) {
+  await save({ ...change, pinned: id });
+  if (state.mode !== "DAY") await act("wake");
+}
+
 async function act(action) {
   try {
     await call("POST", "/api/action", { action });
@@ -90,7 +96,7 @@ async function refreshState() {
 
 /** Redemande l'image. `again` : si le cadre n'est pas prêt, réessayer une fois sans attendre la prochaine mise à jour. */
 async function refreshPreview(again) {
-  if (tab !== "now" || state.mode === "NIGHT_OFF") return;
+  if (tab !== "now" || isDark()) return;
   try {
     const picture = await (await call("GET", "/api/preview.jpg")).blob();
     const old = previewUrl;
@@ -202,7 +208,7 @@ function viewNow() {
   const shown = config.screens.find((screen) => screen.id === state.screen);
   const unused = schema.screenTypes.filter((type) => !config.screens.some((screen) => screen.type === type.id));
   const brightness = schema.groups.find((group) => group.id === "display").fields.find((item) => item.key === "brightness");
-  const choose = (id) => () => save({ pinned: id });
+  const choose = (id) => () => display(id);
   return [
     viewPreview(),
     asleep && h("p", { class: "now" }, state.mode === "NIGHT_CLOCK" ? "Le cadre est en mode nuit." : "L'écran du cadre est éteint."),
@@ -229,13 +235,16 @@ function viewNow() {
 /** Ce que montre le cadre, gardé en haut de la page : on voit l'effet de chaque réglage sans quitter le doigt des yeux. */
 function viewPreview() {
   const [width, height] = (state.device.screen.match(/\d+/g) ?? [16, 10]).map(Number);
-  const dark = state.mode === "NIGHT_OFF";
+  const dark = isDark();
   const visible = !dark && previewUrl;
   return h("div", { class: "stage" }, h("div", { class: "frame", style: `--ratio: ${width / height}` },
     h("div", {},
       h("img", { alt: "Ce que montre le cadre en ce moment", src: visible, hidden: !visible }),
-      h("span", { hidden: visible }, dark ? "Écran en veille" : "Aperçu…"))));
+      h("span", { hidden: visible }, dark ? "Écran éteint" : "Aperçu…"))));
 }
+
+/** Écran noir ou coupé : rien à photographier. */
+const isDark = () => state.mode === "BLACK" || state.mode === "NIGHT_OFF";
 
 /** Grande touche pour un mode du cadre, comme dans le menu de l'écran tactile. */
 function tile(id, path, label, hint, onclick, attributes) {
@@ -274,7 +283,7 @@ function viewScreen(screen) {
     screenFields(screen, type.fields),
     screenFields(screen, schema.commonFields),
     h("div", { class: "actions" },
-      h("button", { class: "primary", onclick: () => { save({ pinned: screen.id }); open("now"); } }, "Afficher maintenant"),
+      h("button", { class: "primary", onclick: () => { display(screen.id); open("now"); } }, "Afficher maintenant"),
       h("button", { class: "danger", onclick: () => removeScreen(screen) }, "Supprimer")),
   ];
 }
@@ -283,8 +292,15 @@ function viewScreen(screen) {
 function screenFields(screen, fields) {
   // Le cadre garde les valeurs qu'on ne lui envoie pas : deux réglages changés coup sur coup ne s'effacent donc pas.
   const change = (values) => save({ screens: config.screens.map(({ id, type }) => ({ id, type, ...(id === screen.id && values) })) });
-  const useful = fields.filter(({ onlyIf }) => !onlyIf || onlyIf.values.includes(screen[onlyIf.key]));
+  const useful = usefulFields(fields, screen);
   return useful.length > 0 && h("div", { class: "card" }, useful.map((item) => field(item, screen[item.key], (value) => change({ [item.key]: value }))));
+}
+
+/** Les réglages qui ont un sens avec les valeurs actuelles. Un réglage se cache avec celui dont il dépend. */
+function usefulFields(fields, values) {
+  const shows = ({ onlyIf }) => !onlyIf ||
+    (onlyIf.values.includes(String(values[onlyIf.key])) && shows(fields.find((item) => item.key === onlyIf.key)));
+  return fields.filter(shows);
 }
 
 function viewSettings() {
@@ -292,7 +308,7 @@ function viewSettings() {
     h("h1", {}, "Réglages"),
     ...schema.groups.flatMap((group) => [
       h("h2", {}, group.label),
-      h("div", { class: "card" }, group.fields.map((item) =>
+      h("div", { class: "card" }, usefulFields(group.fields, config[group.id]).map((item) =>
         field(item, config[group.id][item.key], (value) => saveSetting(group.id, item.key, value)))),
     ]),
   ];
@@ -337,7 +353,8 @@ async function addScreen(type, show) {
   let number = 1;
   while (taken.has(`${type.id}-${number}`)) number++;
   const id = `${type.id}-${number}`;
-  await save({ screens: [...config.screens, { id, type: type.id }], ...(show && { pinned: id }) });
+  const change = { screens: [...config.screens, { id, type: type.id }] };
+  await (show ? display(id, change) : save(change));
   if (!config.screens.some((screen) => screen.id === id)) toast("Nombre maximum d'écrans atteint");
   else if (!show) edit(id);
 }

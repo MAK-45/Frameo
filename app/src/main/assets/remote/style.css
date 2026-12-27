@@ -192,6 +192,7 @@ input[type="checkbox"]:checked::after { translate: 20px; }
 .screen .move { width: 44px; padding: 0; }
 
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.actions + .tiles { margin-top: 16px; }
 .results { display: grid; gap: 8px; margin-top: 8px; }
 .results button { padding: 10px 16px; border-radius: 14px; }
 
