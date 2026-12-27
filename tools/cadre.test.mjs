@@ -21,6 +21,8 @@ class FakeFrame {
   wifi = true;
   answer = true;
   crashing = false;
+  owner = null;
+  ownerRefusal = null;
   crashLog = "E AndroidRuntime: Process: io.github.mak45.cadre, PID: 101\n"; // ancien plantage, déjà corrigé
   calls = [];
   printed = "";
@@ -35,7 +37,10 @@ class FakeFrame {
       if (/Success/.test(this.installResult)) this.installed.add(APP);
       return this.installResult;
     }
-    if (first === "uninstall") return this.installed.delete(rest[0]) ? "Success\n" : "Failure\n";
+    if (first === "uninstall") {
+      if (this.owner === rest[0]) return "Failure [DELETE_FAILED_DEVICE_POLICY_MANAGER]\n";
+      return this.installed.delete(rest[0]) ? "Success\n" : "Failure\n";
+    }
     if (first === "exec-out") return Buffer.alloc(500, 1);
     return this.shell(rest);
   };
@@ -64,6 +69,15 @@ class FakeFrame {
     if (line.startsWith("settings get")) return `${this.settings[`${words[2]}/${words[3]}`]}\n`;
     if (line.startsWith("settings put")) this.settings[`${words[2]}/${words[3]}`] = words[4];
     if (line.startsWith("settings delete")) this.settings[`${words[2]}/${words[3]}`] = "null";
+    if (line === "dumpsys device_policy") {
+      const owner = this.owner && `  Device Owner: \n    admin=ComponentInfo{${this.owner}/x}\n    name=\n    package=${this.owner}\n    User ID: 0\n`;
+      return `Current Device Policy Manager state:\n${owner ?? ""}\n  Enabled Device Admins (User 0, provisioningState: 0):\n`;
+    }
+    if (line.startsWith("dpm set-device-owner")) {
+      if (this.ownerRefusal) return this.ownerRefusal;
+      this.owner = words[2].split("/")[0];
+    }
+    if (line.startsWith("am broadcast") && words.at(-1) === `${APP}/.system.DisownReceiver`) this.owner = null;
     if (line.startsWith("logcat -b crash")) return this.crashLog;
     if (line.startsWith("am start") && this.crashing) this.crashLog += "E AndroidRuntime: Process: io.github.mak45.cadre, PID: 102\n";
     if (line.startsWith("pidof")) return this.installed.has(APP) ? "4242\n" : "";
@@ -79,12 +93,13 @@ class FakeFrame {
   };
   print = (text) => { this.printed += `${text}\n`; };
   confirm = async () => this.answer;
-  state = () => JSON.stringify({ home: this.home, settings: this.settings, disabled: [...this.disabled], installed: [...this.installed] });
+  state = () => JSON.stringify({ home: this.home, settings: this.settings, disabled: [...this.disabled], installed: [...this.installed], owner: this.owner });
 }
 
 let frame;
 let apk;
 beforeEach(() => {
+  delete process.env.ANDROID_SERIAL; // un appareil déjà désigné dans ce terminal n'est pas le cadre simulé
   frame = new FakeFrame();
   apk = path.join(path.dirname(frame.stateFile), "cadre.apk");
   fs.writeFileSync(apk, "apk");
@@ -136,6 +151,8 @@ test("installer réveille l'écran, et signale une appli qui plante en boucle", 
 test("un refus d'installation est traduit", async () => {
   frame.installResult = "adb: failed to install: Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match]";
   await assert.rejects(run("installer", apk), /autre clé/);
+  frame.installResult = "adb: failed to install: Failure [INSTALL_FAILED_VERSION_DOWNGRADE]";
+  await assert.rejects(run("installer", apk), /déjà une version plus récente[^]*restaurer --desinstaller/);
   frame.installResult = "Failure [INSTALL_FAILED_INVALID_APK: io.github.mak45.cadre is not allow to install]";
   await assert.rejects(run("installer", apk), /refuse les applis/);
   assert.equal(frame.home, `${FRAMEO}/.MainActivity`, "rien d'autre n'a été changé");
@@ -160,11 +177,67 @@ test("remplacer attend l'enregistrement et aide à retrouver le Wi-Fi", async ()
   assert.ok(frame.calls.includes("shell am start -a android.settings.WIFI_SETTINGS"));
 });
 
+test("installer donne à l'appli le droit de se mettre à jour, et dit comment s'en passer d'un appui", async () => {
+  await run("installer", apk);
+  assert.ok(frame.calls.includes(`shell appops set ${APP} REQUEST_INSTALL_PACKAGES allow`));
+  assert.match(frame.printed, /toucher « Installer ».*\n +node tools\/cadre\.mjs automatiser/);
+  await run("automatiser", "--oui");
+  frame.printed = "";
+  await run("installer", apk);
+  assert.match(frame.printed, /s'installeront toutes seules/);
+  assert.doesNotMatch(frame.printed, /automatiser/);
+});
+
+test("sur un Android plus ancien, ce droit est un réglage, rendu par restaurer", async () => {
+  frame.api = 24;
+  frame.settings["secure/install_non_market_apps"] = "0";
+  const before = frame.state();
+  await run("installer", apk);
+  assert.equal(frame.settings["secure/install_non_market_apps"], "1");
+  await run("restaurer", "--desinstaller");
+  assert.equal(frame.state(), before);
+});
+
+test("automatiser attend l'appli et un accord", async () => {
+  await assert.rejects(run("automatiser"), /Installe d'abord/);
+  await run("installer", apk);
+  frame.answer = false;
+  await run("automatiser");
+  assert.equal(frame.owner, null);
+  frame.answer = true;
+  await run("automatiser");
+  assert.equal(frame.owner, APP);
+  frame.answer = false;
+  await run("automatiser"); // déjà fait : rien à demander
+  assert.match(frame.printed, /C'est déjà fait/);
+});
+
+test("un refus d'Android est expliqué, sans rien casser", async () => {
+  await run("installer", apk);
+  frame.ownerRefusal = `java.lang.IllegalStateException: Not allowed to set the device owner because there are already some accounts on the device
+\tat android.os.Parcel.readException(Parcel.java:2012)\n\tat com.android.commands.dpm.Dpm.main(Dpm.java:41)\n`;
+  await assert.rejects(run("automatiser", "--oui"), (error) => {
+    assert.match(error.message, /Un compte est enregistré/);
+    assert.match(error.message, /touche « Installer »/);
+    assert.doesNotMatch(error.message, /Parcel/, "la trace technique est écartée");
+    return error instanceof Problem;
+  });
+  frame.ownerRefusal = "usage: dpm [subcommand] [options]\ndpm set-device-owner: Sets the given component…\n\nError: Unknown admin: ComponentInfo{x}\n";
+  await assert.rejects(run("automatiser", "--oui"), (error) => {
+    assert.match(error.message, /trop ancienne/);
+    assert.doesNotMatch(error.message, /usage/, "le mode d'emploi aussi");
+    return error instanceof Problem;
+  });
+  frame.owner = "com.exemple.flotte";
+  await assert.rejects(run("automatiser", "--oui"), /déjà propriétaire de ce cadre : com\.exemple\.flotte/);
+});
+
 test("restaurer rend le cadre exactement comme avant", async () => {
   const before = frame.state();
   await run("installer", apk);
   await run("installer", apk); // une mise à jour ne doit pas écraser l'état d'origine
   await run("remplacer", "--oui");
+  await run("automatiser", "--oui"); // Android refuse alors de désinstaller l'appli
   assert.notEqual(frame.state(), before);
   await run("restaurer", "--desinstaller");
   assert.equal(frame.state(), before);
@@ -196,6 +269,7 @@ test("aucune commande ne demande le root ni ne touche au système", async () => 
   await run("identifier");
   await run("installer", apk);
   await run("remplacer");
+  await run("automatiser");
   await run("memoire");
   await run("restaurer");
   assert.deepEqual(frame.calls.filter((call) => /\b(su|root|remount|disable-verity|fastboot|sideload)\b|\/system/.test(call)), []);
