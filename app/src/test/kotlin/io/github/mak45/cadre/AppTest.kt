@@ -151,11 +151,20 @@ class AppTest {
         settle(1_500)
         assertTrue("choisir un mode laisse le menu ouvert, pour voir le résultat derrière", stage.panels.isOpen)
         Captures.save("menu-horloge-$name", width, height) { stage.draw(it) }
-        for (section in listOf("screens", "display", "overlay", "night", "weather", "remote", "info")) {
+        for (section in listOf("screens") + app.schema.groups.map { it.id } + listOf("info")) {
             stage.panels.openSettings(section)
             settle(500)
             Captures.save("reglages-$section-$name", width, height) { stage.draw(it) }
         }
+        configure("""{"night":{"enabled":true,"weekend":"other"}}""")
+        stage.panels.openSettings("night")
+        settle(500)
+        Captures.save("reglages-night-complet-$name", width, height) { stage.draw(it) }
+        app.store.update { it.add("trains") }
+        stage.panels.openSettings("screens", "trains-1")
+        settle(500)
+        Captures.save("reglages-trains-$name", width, height) { stage.draw(it) }
+        configure("""{"night":{"enabled":false},"pinned":"clock-1"}""")
         for (face in listOf("analog", "flaps")) {
             app.store.update { it.change("clock-1", "face", face) }
             stage.panels.openSettings("screens", "clock-1")
@@ -252,19 +261,27 @@ class AppTest {
     }
 
     @Test
-    fun `la nuit l'ecran a le droit de s'eteindre, un contact le rallume, le matin il revient`() {
+    fun `la nuit l'ecran devient noir, un contact le rallume, le matin il revient`() = spendNight("off", ScreenMode.BLACK, on = true)
+
+    @Test
+    fun `la nuit l'ecran peut aussi etre coupe pour de bon`() = spendNight("deep", ScreenMode.NIGHT_OFF, on = false)
+
+    /** [on] : l'écran reste alimenté, donc sensible au doigt. Sinon, Android a le droit de l'éteindre. */
+    private fun spendNight(setting: String, night: ScreenMode, on: Boolean) {
         clockAt(22, 58)
-        configure("""{"display":{"timezone":"Europe/Paris"},"night":{"enabled":true,"from":"23:00","to":"07:00","mode":"off"}}""")
+        configure("""{"display":{"timezone":"Europe/Paris"},"night":{"enabled":true,"from":"23:00","to":"07:00","mode":"$setting"}}""")
         open()
         assertEquals(ScreenMode.DAY, stage.shownMode)
         settle(3 * 60_000)
-        assertEquals(ScreenMode.NIGHT_OFF, stage.shownMode)
-        assertFalse("Android peut éteindre l'écran", keepsScreenOn())
+        assertEquals(night, stage.shownMode)
+        assertEquals(on, keepsScreenOn())
+        assertEquals("la lumière au plus bas", 0f, activity().window.attributes.screenBrightness, 0f)
+        assertEquals("plus aucune scène en mémoire", "", stage.shownScreen)
         stage.stayAwake()
         settle(1_500)
         assertEquals(ScreenMode.DAY, stage.shownMode)
         settle(3 * 60_000)
-        assertEquals("deux minutes sans contact : la nuit reprend", ScreenMode.NIGHT_OFF, stage.shownMode)
+        assertEquals("deux minutes sans contact : la nuit reprend", night, stage.shownMode)
         val alarm = shadowOf(app.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms.single()
         assertEquals("réveil programmé à 7 h", 7, Calendar.getInstance(app.zone).apply { timeInMillis = alarm.triggerAtMs }.get(Calendar.HOUR_OF_DAY))
         settle(8 * 3_600_000)

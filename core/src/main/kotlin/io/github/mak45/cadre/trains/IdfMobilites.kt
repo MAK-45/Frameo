@@ -141,17 +141,18 @@ object Pace {
     private const val MINUTE = 60 * SECOND
     private const val HOUR = 60 * MINUTE
 
-    /** 1 000 demandes par jour, c'est une toutes les 86 s. */
-    private const val STEADY = 90 * SECOND
+    /** Ce qu'une clé permet, quand la réponse ne dit pas ce qu'il en reste. */
+    private const val DAILY = 1000
+    private const val DAY_SECONDS = 24 * 3600
 
     /**
      * Après une réponse : une fois par minute, ou moins souvent si la clé s'use trop vite. Elle a encore droit à [left] demandes
-     * pendant [seconds] secondes ; null quand la réponse ne le dit pas.
+     * pendant [seconds] secondes ; null quand la réponse ne le dit pas. [stay] : l'écran ne reste affiché que ce temps-là, il
+     * suffit que la clé tienne jusque-là.
      */
-    fun afterAnswer(left: Int?, seconds: Int?): Long {
-        if (left == null || seconds == null) return STEADY
-        val spread = seconds * SECOND / left.coerceAtLeast(1)
-        return spread.coerceIn(MINUTE, HOUR)
+    fun afterAnswer(left: Int?, seconds: Int?, stay: Long?): Long {
+        val period = minOf((seconds ?: DAY_SECONDS) * SECOND, stay ?: Long.MAX_VALUE)
+        return (period / (left ?: DAILY).coerceAtLeast(1)).coerceIn(MINUTE, HOUR)
     }
 
     /** Après [failures] échecs de suite. Une panne passe souvent vite, un refus non. */

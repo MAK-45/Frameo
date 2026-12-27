@@ -38,7 +38,7 @@ val TrainsType = ScreenType(
             help = "Gratuite, sur prim.iledefrance-mobilites.fr : «\u00A0Mes jetons d'authentification\u00A0», onglet API. " +
                 "Plus simple à coller depuis un téléphone.",
         ),
-    ),
+    ) + Screen.PASSING,
     missing = { app, screen ->
         val key = keyOf(app, screen)
         when {
@@ -61,11 +61,14 @@ private fun keyOf(app: CadreApp, screen: Screen): String {
 
 class TrainsScene(context: Context, app: CadreApp, screen: Screen) : Scene(context, app, screen) {
     private val trip = Trip(keyOf(app, screen), screen.values.text("from"), screen.values.text("to"))
+
+    /** Choisi dans le menu, il ne reste qu'un moment. Dans le défilement, il revient toute la journée. */
+    private val stay = screen.stay.takeIf { app.store.current.pinned == screen.id }
     private val tick = Runnable { show() }
     override val view = TrainsView(context, nameOf(trip.from), nameOf(trip.to))
 
     override fun start() {
-        app.trains.watch(trip, ::show)
+        app.trains.watch(trip, stay, ::show)
         show()
     }
 

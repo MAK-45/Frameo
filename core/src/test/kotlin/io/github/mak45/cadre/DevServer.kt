@@ -6,6 +6,7 @@ import io.github.mak45.cadre.config.Folder
 import io.github.mak45.cadre.config.GROUPS
 import io.github.mak45.cadre.config.Option
 import io.github.mak45.cadre.config.Schema
+import io.github.mak45.cadre.config.Screen
 import io.github.mak45.cadre.config.ScreenKind
 import io.github.mak45.cadre.config.Text
 import io.github.mak45.cadre.config.Toggle
@@ -82,7 +83,7 @@ private val demoSchema = Schema(
                     "key", "Clé Île-de-France Mobilités", hint = "Colle ta clé",
                     help = "Gratuite, sur prim.iledefrance-mobilites.fr : « Mes jetons d'authentification », onglet API.",
                 ),
-            ),
+            ) + Screen.PASSING,
             icon = "M9 3 L15 3 A4 4 0 0 1 19 7 L19 14 A3 3 0 0 1 16 17 L8 17 A3 3 0 0 1 5 14 L5 7 A4 4 0 0 1 9 3 Z M5 11 L19 11 M8.5 17 L6 21 M15.5 17 L18 21",
         ),
         ScreenKind(

@@ -31,6 +31,16 @@ class Playlist(private val canShow: (Screen) -> Boolean) {
         return screens.firstOrNull { it.enabled } ?: screens.first()
     }
 
+    /**
+     * L'écran à épingler quand un écran de passage a fini son temps, ou "" pour reprendre le défilement : les photos, sauf s'il
+     * n'y en a pas à montrer ou si on préfère retrouver ce qu'il y avait avant.
+     */
+    fun home(config: Config): String {
+        val passing = config.screen(config.pinned)?.takeIf { it.kind.isPassing } ?: return config.pinned
+        if (config.before.isEmpty() || passing.values.text("after") == "before") return config.before
+        return config.screens.firstOrNull { it.kind.id == "photos" && canShow(it) }?.id ?: config.before
+    }
+
     /** Vrai s'il y a au moins deux écrans à faire défiler. */
     fun rotates(config: Config): Boolean = config.pinned.isEmpty() && config.screens.count(::isCandidate) > 1
 

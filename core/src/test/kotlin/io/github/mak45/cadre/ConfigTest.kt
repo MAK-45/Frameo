@@ -6,7 +6,9 @@ import io.github.mak45.cadre.config.ConfigStore
 import io.github.mak45.cadre.config.GROUPS
 import io.github.mak45.cadre.config.Option
 import io.github.mak45.cadre.config.Schema
+import io.github.mak45.cadre.config.Screen
 import io.github.mak45.cadre.config.ScreenKind
+import io.github.mak45.cadre.config.Text
 import io.github.mak45.cadre.config.Time
 import io.github.mak45.cadre.config.Toggle
 import io.github.mak45.cadre.config.Url
@@ -113,6 +115,55 @@ class ConfigTest {
     }
 
     @Test
+    fun `un ecran de passage retient ce qu'il y avait avant lui`() {
+        val clock = config.merge(json("""{"pinned":"clock-1"}"""))
+        val trains = clock.merge(clock.add("trains"))
+        assertEquals("trains-1", trains.pinned)
+        assertEquals("clock-1", trains.before)
+        val back = trains.merge(trains.add("trains"))
+        assertEquals("de l'aller au retour, on n'a pas bougé", "trains-2" to "clock-1", back.pinned to back.before)
+        assertEquals("rien à retenir d'un écran ordinaire", "", back.merge(json("""{"pinned":"photos-1"}""")).before)
+        assertEquals("supprimé entre-temps", "", back.merge(json("""{"screens":[{"id":"trains-2","type":"trains"}]}""")).before)
+        assertEquals("d'autres réglages n'y changent rien", "clock-1", back.merge(json("""{"display":{"brightness":40}}""")).before)
+        assertEquals("ni sa propre durée", "clock-1", back.merge(back.change("trains-2", "stay", "0")).before)
+    }
+
+    @Test
+    fun `apres une coupure de courant, un ecran de passage laisse sa place`() {
+        val file = File(folder.root, "reglages.json")
+        store(file).run {
+            update(json("""{"pinned":"clock-1"}"""))
+            update { it.add("trains") }
+            assertEquals("trains-1", current.pinned)
+        }
+        assertEquals("clock-1", store(file).current.pinned)
+        store(file).run {
+            update { it.change("trains-1", "stay", "0") }
+            update(json("""{"pinned":"trains-1"}"""))
+        }
+        assertEquals("sans limite, il revient comme les autres", "trains-1", store(file).current.pinned)
+    }
+
+    @Test
+    fun `un ecran de passage ne defile pas tant qu'on ne le demande pas`() {
+        val trains = config.merge(config.add("trains")).screen("trains-1")!!
+        assertFalse(trains.enabled)
+        assertEquals(20 * 60_000L, trains.stay)
+        assertTrue(config.screens.all { it.enabled && it.stay == null })
+    }
+
+    @Test
+    fun `une mise a jour sort les trains du defilement, sauf si on les y remet`() {
+        val saved = """"screens":[{"id":"clock-1","type":"clock","enabled":true},{"id":"trains-1","type":"trains","enabled":true,"name":"Aller"}]"""
+        val file = File(folder.root, "reglages.json").apply { writeText("""{"version":1,"pinned":"trains-1",$saved}""") }
+        val updated = store(file)
+        assertEquals(listOf(true, false), updated.current.screens.map { it.enabled })
+        assertEquals("le reste est gardé", "Aller", updated.current.screen("trains-1")!!.name)
+        updated.update { it.change("trains-1", "enabled", true) }
+        assertEquals(listOf(true, true), store(file).current.screens.map { it.enabled })
+    }
+
+    @Test
     fun `seules les adresses http sont acceptees`() {
         val url = Url("url", "Adresse")
         assertEquals("https://exemple.fr/a?b=c", url.parse(" https://exemple.fr/a?b=c "))
@@ -154,9 +205,21 @@ class ConfigTest {
     }
 
     @Test
+    fun `un reglage peut dependre d'un interrupteur, et se cache avec celui dont il depend`() {
+        val night = GROUPS.first { it.id == "night" }.fields
+        fun shown(change: String) = config.merge(json("""{"night":{$change}}"""))["night"].let { values -> night.filter(values::shows).map { it.key } }
+        assertEquals("éteint : rien d'autre à régler", listOf("idle", "enabled"), shown(""""enabled":false,"weekend":"other""""))
+        assertEquals(listOf("idle", "enabled", "from", "to", "weekend", "mode"), shown(""""enabled":true"""))
+        assertEquals(
+            listOf("idle", "enabled", "from", "to", "weekend", "fromWeekend", "toWeekend", "mode"),
+            shown(""""enabled":true,"weekend":"other""""),
+        )
+    }
+
+    @Test
     fun `une condition impossible est refusee des le lancement`() {
-        for ((key, value) in listOf("visage" to "solid", "face" to "solide")) {
-            val fields = listOf(faces, Toggle("dark", "Sombre", true).onlyIf(key, listOf(value)))
+        for ((key, value) in listOf("visage" to "solid", "face" to "solide", "date" to "oui", "title" to "x")) {
+            val fields = listOf(faces, Toggle("date", "Date", true), Text("title", "Titre"), Toggle("dark", "Sombre", true).onlyIf(key, listOf(value)))
             val error = assertThrows(IllegalArgumentException::class.java) { ScreenKind("clock", "Horloge", "", fields) }
             assertTrue(error.message, "dark" in error.message!!)
         }
@@ -259,5 +322,6 @@ internal val testSchema = Schema(
         ScreenKind("clock", "Horloge", "", emptyList()),
         ScreenKind("weather", "Météo", "", emptyList()),
         ScreenKind("web", "Page web", "", listOf(Url("url", "Adresse"))),
+        ScreenKind("trains", "Trains", "", Screen.PASSING),
     ),
 )

@@ -204,13 +204,20 @@ class TrainsTest {
 
     @Test
     fun `les demandes s'etalent pour que la cle dure toute la journee`() {
-        assertEquals("rien ne presse la clé : une par minute", MINUTE, Pace.afterAnswer(left = 900, seconds = 10 * 3600))
-        val allDay = Pace.afterAnswer(left = 1000, seconds = 24 * 3600)
+        assertEquals("rien ne presse la clé : une par minute", MINUTE, Pace.afterAnswer(left = 900, seconds = 10 * 3600, stay = null))
+        val allDay = Pace.afterAnswer(left = 1000, seconds = 24 * 3600, stay = null)
         assertTrue("$allDay", allDay * 1000 >= 24 * 3_600_000L)
-        assertEquals("il en reste peu", 6 * MINUTE, Pace.afterAnswer(left = 10, seconds = 3600))
-        assertEquals("plus aucune : on attend la remise à zéro", 30 * MINUTE, Pace.afterAnswer(left = 0, seconds = 1800))
-        assertTrue("sans indication, de quoi tenir avec 1 000 demandes", Pace.afterAnswer(null, null) * 1000 >= 24 * 3_600_000L)
-        assertTrue("mais jamais des heures sans rien", Pace.afterAnswer(left = 1, seconds = 80_000) <= 60 * MINUTE)
+        assertEquals("il en reste peu", 6 * MINUTE, Pace.afterAnswer(left = 10, seconds = 3600, stay = null))
+        assertEquals("plus aucune : on attend la remise à zéro", 30 * MINUTE, Pace.afterAnswer(left = 0, seconds = 1800, stay = null))
+        assertTrue("sans indication, de quoi tenir avec 1 000 demandes", Pace.afterAnswer(null, null, stay = null) * 1000 >= 24 * 3_600_000L)
+        assertTrue("mais jamais des heures sans rien", Pace.afterAnswer(left = 1, seconds = 80_000, stay = null) <= 60 * MINUTE)
+    }
+
+    @Test
+    fun `un ecran qui ne reste que vingt minutes demande les horaires chaque minute`() {
+        assertEquals("même à minuit, quand la clé doit tenir 24 h", MINUTE, Pace.afterAnswer(left = 999, seconds = 86_000, stay = 20 * MINUTE))
+        assertEquals("sans indication", MINUTE, Pace.afterAnswer(null, null, stay = 20 * MINUTE))
+        assertEquals("il en reste dix : de quoi tenir jusqu'au départ", 2 * MINUTE, Pace.afterAnswer(left = 10, seconds = 80_000, stay = 20 * MINUTE))
     }
 
     @Test

@@ -28,6 +28,7 @@ class TrainRepository(private val app: CadreApp) {
 
     private val refresh = Runnable { fetch() }
     private var trip: Trip? = null
+    private var stay: Long? = null
     private var listener: (() -> Unit)? = null
     private var asking = false
     private var failures = 0
@@ -54,10 +55,14 @@ class TrainRepository(private val app: CadreApp) {
     /** L'heure des gares. Avec celle du cadre, une horloge en retard de trois minutes ferait rater le train. */
     val now: Long get() = clock?.let { SystemClock.elapsedRealtime() + it } ?: System.currentTimeMillis()
 
-    /** Suit [wanted] jusqu'à [unwatch]. [listener] est prévenu sur le thread principal après chaque demande, réussie ou non. */
-    fun watch(wanted: Trip, listener: () -> Unit) {
+    /**
+     * Suit [wanted] jusqu'à [unwatch], prévu dans [stay] millisecondes si l'écran n'est que de passage. [listener] est prévenu
+     * sur le thread principal après chaque demande, réussie ou non.
+     */
+    fun watch(wanted: Trip, stay: Long?, listener: () -> Unit) {
         if (wanted.key != trip?.key) trouble = null // un refus ne concernait que l'ancienne
         trip = wanted
+        this.stay = stay
         // Jamais reçus, ou en panne la dernière fois : on demande tout de suite. Après un refus, revenir n'y change rien.
         if (trouble?.isRefusal != true && (timetable == null || trouble != null)) {
             failures = 0
@@ -106,7 +111,8 @@ class TrainRepository(private val app: CadreApp) {
         } else {
             failures++
         }
-        nextRequest = time + (answer.trouble?.let { Pace.afterFailure(it, failures) } ?: Pace.afterAnswer(answer.left, answer.seconds))
+        nextRequest = time +
+            (answer.trouble?.let { Pace.afterFailure(it, failures) } ?: Pace.afterAnswer(answer.left, answer.seconds, stay))
     }
 
     private fun ask(key: String, trips: Set<Trip>): Answer {

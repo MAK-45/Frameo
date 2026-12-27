@@ -21,15 +21,18 @@ class Group(val id: String, val label: String, val fields: List<Field>) {
 open class ScreenKind(
     val id: String, val label: String, val about: String, val fields: List<Field>, val icon: String = "", val plays: Boolean = false,
 ) {
+    /** Un écran de passage, qu'on consulte avant de partir. Voir [Screen.PASSING]. */
+    val isPassing: Boolean = fields.any { it.key == Screen.STAY }
+
     /** Ses réglages à lui, puis ceux que tous les écrans partagent. */
-    val allFields: List<Field> = fields + Screen.COMMON
+    val allFields: List<Field> = fields + Screen.common(rotates = !isPassing)
 
     /** Le choix illustré de cet écran, proposé directement dans le menu du cadre. */
     val gallery: Choice? = fields.filterIsInstance<Choice>().firstOrNull { it.isGallery }
 
     init {
         requireDistinct(id, listOf("id", "type") + allFields.map { it.key })
-        requireReachable(id, fields)
+        requireReachable(id, allFields)
     }
 }
 
@@ -42,8 +45,12 @@ private fun requireDistinct(owner: String, keys: List<String>) {
 /** Un réglage caché pour toujours par une faute de frappe : autant le savoir au premier lancement. */
 private fun requireReachable(owner: String, fields: List<Field>) = fields.forEach { field ->
     val condition = field.condition ?: return@forEach
-    val other = fields.firstOrNull { it.key == condition.key } as? Choice
-    require(other != null && condition.values.all { value -> other.options.any { it.value == value } }) {
+    val possible = when (val other = fields.firstOrNull { it.key == condition.key }) {
+        is Choice -> other.options.map { it.value }
+        is Toggle -> listOf("true", "false")
+        else -> emptyList()
+    }
+    require(possible.containsAll(condition.values)) {
         "« $owner » : la condition de « ${field.key} » ne correspond à aucun choix"
     }
 }
@@ -58,8 +65,11 @@ class Values private constructor(private val fields: List<Field>, private val ma
     fun int(key: String): Int = map.getValue(key).toString().toInt()
     fun place(key: String): Place = map.getValue(key) as Place
 
-    /** Vrai si [field] a un sens avec les valeurs actuelles, donc s'il faut le montrer. */
-    fun shows(field: Field): Boolean = field.condition?.let { text(it.key) in it.values } ?: true
+    /** Vrai si [field] a un sens avec les valeurs actuelles, donc s'il faut le montrer. Il se cache avec celui dont il dépend. */
+    fun shows(field: Field): Boolean {
+        val condition = field.condition ?: return true
+        return map.getValue(condition.key).toString() in condition.values && shows(fields.first { it.key == condition.key })
+    }
 
     /** Valeur au format JSON, telle que l'attend [Field.parse]. */
     fun json(field: Field): Any = field.toJson(map.getValue(field.key))
@@ -80,6 +90,9 @@ class Screen(val id: String, val kind: ScreenKind, val values: Values) {
     val enabled: Boolean get() = values.on("enabled")
     val seconds: Int get() = values.int("seconds")
 
+    /** Temps qu'un écran de passage reste affiché quand on l'a choisi, en millisecondes. Null pour ceux qui restent. */
+    val stay: Long? get() = if (kind.isPassing) values.int(STAY).takeIf { it > 0 }?.let { it * 60_000L } else null
+
     fun toJson(): JSONObject = values.toJson().put("id", id).put("type", kind.id)
 
     override fun equals(other: Any?): Boolean =
@@ -88,10 +101,35 @@ class Screen(val id: String, val kind: ScreenKind, val values: Values) {
     override fun hashCode(): Int = id.hashCode() * 31 + values.hashCode()
 
     companion object {
+        const val STAY = "stay"
+
+        /**
+         * Réglages d'un écran de passage, à ajouter aux siens. On le regarde avant de partir : il reste un moment, puis l'écran
+         * devient noir, et un doigt ramène l'affichage habituel. Il ne défile donc pas, sauf si on le demande.
+         */
+        val PASSING: List<Field> = listOf(
+            Choice(
+                STAY, "Reste à l'écran",
+                listOf(
+                    Option("5", "5 min"), Option("10", "10 min"), Option("15", "15 min"), Option("20", "20 min"),
+                    Option("30", "30 min"), Option("45", "45 min"), Option("60", "1 h"), Option("0", "Sans limite"),
+                ),
+                default = "20",
+                help = "Puis l'écran devient noir. Pose un doigt dessus pour le rallumer.",
+            ),
+            Choice(
+                "after", "Au réveil", listOf(Option("photos", "Photos"), Option("before", "Écran d'avant")), default = "photos",
+                help = "Si les écrans défilaient, le défilement reprend.",
+            ),
+        )
+
         /** Réglages communs à tous les types d'écran. */
-        val COMMON: List<Field> = listOf(
+        val COMMON: List<Field> = common(rotates = true)
+
+        /** Les mêmes. [rotates] : il défile avec les autres dès qu'on l'ajoute. */
+        fun common(rotates: Boolean): List<Field> = listOf(
             Text("name", "Nom", hint = "Pour le reconnaître dans la liste"),
-            Toggle("enabled", "Dans le défilement", true),
+            Toggle("enabled", "Dans le défilement", rotates),
             Choice(
                 "seconds", "Durée à l'écran",
                 listOf(
@@ -100,7 +138,7 @@ class Screen(val id: String, val kind: ScreenKind, val values: Values) {
                 ),
                 default = "300",
                 help = "Avant de passer à l'écran suivant du défilement.",
-            ),
+            ).onlyIf("enabled"),
         )
     }
 }
@@ -144,12 +182,14 @@ class Schema(val groups: List<Group>, val kinds: List<ScreenKind>) {
 /**
  * Photographie complète et immuable des réglages.
  *
- * [pinned] est l'identifiant de l'écran épinglé, ou "" quand les écrans défilent.
+ * [pinned] est l'identifiant de l'écran épinglé, ou "" quand les écrans défilent. [before] est ce qu'il valait avant qu'on
+ * choisisse un écran de passage : de quoi y revenir ensuite.
  */
 class Config private constructor(
     private val schema: Schema,
     val revision: Int,
     val pinned: String,
+    val before: String,
     val screens: List<Screen>,
     private val groups: Map<String, Values>,
 ) {
@@ -158,7 +198,7 @@ class Config private constructor(
     fun screen(id: String): Screen? = screens.firstOrNull { it.id == id }
 
     fun toJson(): JSONObject {
-        val json = JSONObject().put("version", VERSION).put("revision", revision).put("pinned", pinned)
+        val json = JSONObject().put("version", VERSION).put("revision", revision).put("pinned", pinned).put("before", before)
         json.put("screens", JSONArray().also { list -> screens.forEach { list.put(it.toJson()) } })
         groups.forEach { (id, values) -> json.put(id, values.toJson()) }
         return json
@@ -175,7 +215,12 @@ class Config private constructor(
         val newGroups = groups.mapValues { (id, values) -> patch.optJSONObject(id)?.let(values::merge) ?: values }
         val newPinned = validPin(if (patch.has("pinned")) patch.optString("pinned") else pinned, newScreens)
         if (newScreens == screens && newGroups == groups && newPinned == pinned) return this
-        return Config(schema, revision + 1, newPinned, newScreens, newGroups)
+        val newBefore = when {
+            newScreens.none { it.id == newPinned && it.kind.isPassing } -> ""
+            screen(pinned)?.kind?.isPassing == true -> before // d'un écran de passage à l'autre, on n'a pas bougé
+            else -> pinned
+        }
+        return Config(schema, revision + 1, newPinned, validPin(newBefore, newScreens), newScreens, newGroups)
     }
 
     /** Modification à passer à [merge] pour changer un seul réglage d'un seul écran. */
@@ -192,13 +237,27 @@ class Config private constructor(
     }
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         const val MAX_SCREENS = 20
 
+        /** Lit les réglages au démarrage. Un écran de passage ne survit pas à une coupure de courant : on retrouve celui d'avant. */
         fun parse(schema: Schema, json: JSONObject): Config {
+            if (json.optInt("version", VERSION) < 2) stopRotatingPassingScreens(schema, json)
             val screens = json.optJSONArray("screens")?.let { parseScreens(schema, it, emptyList()) }.orEmpty()
             val groups = schema.groups.associate { it.id to Values(it.fields, json.optJSONObject(it.id)) }
-            return Config(schema, json.optInt("revision", 1), validPin(json.optString("pinned"), screens), screens, groups)
+            val pinned = validPin(json.optString("pinned"), screens)
+            val before = validPin(json.optString("before"), screens)
+            val isOver = screens.any { it.id == pinned && it.stay != null }
+            return Config(schema, json.optInt("revision", 1), if (isOver) before else pinned, if (isOver) "" else before, screens, groups)
+        }
+
+        /** Dans la version 1, les trains défilaient d'office avec le reste : personne ne l'avait demandé. */
+        private fun stopRotatingPassingScreens(schema: Schema, json: JSONObject) {
+            val screens = json.optJSONArray("screens") ?: return
+            for (i in 0 until screens.length()) {
+                val screen = screens.optJSONObject(i) ?: continue
+                if (schema.kind(screen.optString("type"))?.isPassing == true) screen.remove("enabled")
+            }
         }
 
         private fun validPin(id: String, screens: List<Screen>) = if (screens.any { it.id == id }) id else ""

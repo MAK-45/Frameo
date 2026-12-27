@@ -6,6 +6,36 @@ import org.json.JSONObject
 /** Réglages généraux, communs à tous les écrans. */
 val GROUPS: List<Group> = listOf(
     Group(
+        "night", "Allumage",
+        listOf(
+            Choice(
+                "idle", "Si personne n'y touche",
+                listOf(
+                    Option("0", "Reste allumé"), Option("30", "S'éteint après 30 min"), Option("60", "S'éteint après 1 h"),
+                    Option("120", "S'éteint après 2 h"), Option("240", "S'éteint après 4 h"),
+                ),
+                default = "0",
+                help = "Pose un doigt sur l'écran pour le rallumer.",
+            ),
+            Toggle("enabled", "S'éteint à heures fixes", false),
+            Time("from", "S'éteint à", "23:00").onlyIf("enabled"),
+            Time("to", "Se rallume à", "07:00").onlyIf("enabled"),
+            Choice(
+                "weekend", "Le week-end", listOf(Option("same", "Mêmes heures"), Option("other", "Autres heures")), default = "same",
+                help = "Les nuits de vendredi à samedi et de samedi à dimanche.",
+            ).onlyIf("enabled"),
+            Time("fromWeekend", "Week-end : s'éteint à", "00:00").onlyIf("weekend", listOf("other")),
+            Time("toWeekend", "Week-end : se rallume à", "09:00").onlyIf("weekend", listOf("other")),
+            Choice(
+                "mode", "Pendant ces heures",
+                listOf(Option("off", "Écran noir"), Option("clock", "Horloge discrète"), Option("deep", "Écran coupé")),
+                default = "off",
+                help = "Un doigt rallume l'écran pour 2 minutes. Coupé, il n'éclaire plus du tout, mais certains cadres ne " +
+                    "réagissent alors plus au doigt : rallume-le depuis le téléphone.",
+            ).onlyIf("enabled"),
+        ),
+    ),
+    Group(
         "display", "Affichage",
         listOf(
             Slider("brightness", "Luminosité", 5, 100, 5, "%", 80),
@@ -42,19 +72,6 @@ val GROUPS: List<Group> = listOf(
                     Option("top-left", "Haut gauche"), Option("top-right", "Haut droite"),
                 ),
                 default = "bottom-left",
-            ),
-        ),
-    ),
-    Group(
-        "night", "Nuit",
-        listOf(
-            Toggle("enabled", "Mode nuit", false),
-            Time("from", "Début", "23:00"),
-            Time("to", "Fin", "07:00"),
-            Choice(
-                "mode", "Pendant la nuit",
-                listOf(Option("off", "Écran éteint"), Option("clock", "Horloge discrète")),
-                default = "off",
             ),
         ),
     ),

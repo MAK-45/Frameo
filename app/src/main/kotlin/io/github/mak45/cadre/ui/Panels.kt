@@ -140,13 +140,18 @@ class Panels(context: Context, private val app: CadreApp, private val stage: Sta
         return shelf
     }
 
-    private fun pin(id: String) = app.store.update(JSONObject().put("pinned", id))
+    /** Affiche un écran, ou le défilement (""). Le menu reste, pour en changer, sauf devant un écran de passage : on veut le lire. */
+    private fun pin(id: String) {
+        val config = app.store.update(JSONObject().put("pinned", id))
+        val screen = config.screen(id) ?: return
+        if (screen.kind.isPassing && screen.type.missing(app, screen) == null) close()
+    }
 
     /** Ajoute l'écran et l'affiche. S'il lui manque quelque chose, une adresse par exemple, on va droit à ses réglages. */
     private fun add(kind: ScreenKind) {
         val config = app.store.update { it.add(kind.id) }
         val screen = config.screen(config.pinned)?.takeIf { it.kind.id == kind.id } ?: return
-        if (screen.type.missing(app, screen) != null) openSettings("screens", screen.id)
+        if (screen.type.missing(app, screen) != null) openSettings("screens", screen.id) else if (kind.isPassing) close()
     }
 
     /** [plays] : quelque chose défile, on propose donc de l'arrêter ou de passer à la suite. */

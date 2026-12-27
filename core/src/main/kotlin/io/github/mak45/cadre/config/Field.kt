@@ -17,8 +17,11 @@ sealed class Field(val key: String, val label: String, val help: String) {
     var condition: Condition? = null
         private set
 
-    /** Ne montre ce réglage que si le choix [key] vaut l'une de [values]. Sa valeur est gardée même s'il est caché. */
-    fun onlyIf(key: String, values: List<String>): Field {
+    /**
+     * Ne montre ce réglage que si le choix [key] vaut l'une de [values], ou si l'interrupteur [key] est allumé. Sa valeur est
+     * gardée même s'il est caché.
+     */
+    fun onlyIf(key: String, values: List<String> = listOf("true")): Field {
         condition = Condition(key, values)
         return this
     }

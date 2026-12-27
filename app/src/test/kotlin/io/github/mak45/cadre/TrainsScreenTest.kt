@@ -2,9 +2,12 @@ package io.github.mak45.cadre
 
 import android.os.Looper
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import android.widget.TextView
+import io.github.mak45.cadre.engine.ScreenMode
 import io.github.mak45.cadre.engine.Stage
 import io.github.mak45.cadre.remote.HttpServer
 import io.github.mak45.cadre.remote.Response
@@ -13,6 +16,7 @@ import io.github.mak45.cadre.trains.parisTime
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -90,6 +94,66 @@ class TrainsScreenTest {
         assertEquals("clock-1", stage.shownScreen)
         press("Trains")
         assertEquals("un seul appui pour revenir", "trains-1", stage.shownScreen)
+    }
+
+    @Test
+    fun `les trains restent vingt minutes, puis l'ecran devient noir et un doigt ramene l'affichage habituel`() {
+        show("""},{"id":"clock-2","type":"clock"}]}""", pinned = "")
+        settle(2 * 60_000)
+        assertEquals("ils ne défilent pas d'eux-mêmes", "clock-2", stage.shownScreen)
+        tap()
+        press("Trains")
+        assertFalse("le menu s'efface : on veut lire les horaires", stage.panels.isOpen)
+        assertEquals("trains-1", stage.shownScreen)
+        settle(19 * 60_000)
+        assertEquals("trains-1", stage.shownScreen)
+        assertTrue("une demande par minute : ${keys.size}", keys.size in 19..21)
+
+        settle(60_000)
+        assertEquals(ScreenMode.BLACK, stage.shownMode)
+        assertTrue("éteint par Android, il ne réagirait peut-être plus au doigt", keepsScreenOn())
+        assertEquals(0f, window.attributes.screenBrightness, 0f)
+        Captures.save("trains-puis-noir") { stage.draw(it) }
+        val asked = keys.size
+        val wakeUp = shadowOf(Looper.getMainLooper()).nextScheduledTaskTime.toMillis() - SystemClock.uptimeMillis()
+        assertTrue("rien à faire avant longtemps : $wakeUp ms", wakeUp <= 0 || wakeUp > 3_600_000)
+        settle(10 * 3_600_000)
+        assertEquals("noir jusqu'au retour", ScreenMode.BLACK, stage.shownMode)
+        assertEquals("et plus rien n'est demandé", asked, keys.size)
+
+        tap()
+        tap()
+        settle(1_500)
+        assertEquals(ScreenMode.DAY, stage.shownMode)
+        assertEquals("clock-1", stage.shownScreen)
+        assertEquals("le défilement reprend", "", app.store.current.pinned)
+        assertFalse("le doigt qui rallume n'ouvre pas le menu, même s'il insiste", stage.panels.isOpen)
+        tap()
+        assertTrue("le suivant, oui", stage.panels.isOpen)
+    }
+
+    @Test
+    fun `toucher l'ecran prolonge les trains, et les choisir au telephone rallume l'ecran noir`() {
+        show()
+        settle(15 * 60_000)
+        tap()
+        settle(15 * 60_000)
+        assertEquals("quelqu'un les regarde encore", "trains-1", stage.shownScreen)
+        settle(6 * 60_000)
+        assertEquals(ScreenMode.BLACK, stage.shownMode)
+
+        pin("trains-1")
+        assertEquals(ScreenMode.DAY, stage.shownMode)
+        settle(21 * 60_000)
+        assertEquals("puis de nouveau le noir", ScreenMode.BLACK, stage.shownMode)
+    }
+
+    @Test
+    fun `sans limite, les trains restent a l'ecran`() {
+        show(""","stay":"0"}]}""")
+        settle(5 * 3_600_000)
+        assertEquals("trains-1", stage.shownScreen)
+        assertTrue("la clé doit durer toute la journée", keys.size <= 5 * 60 + 5)
     }
 
     @Test
@@ -182,12 +246,24 @@ class TrainsScreenTest {
         assertEquals(2, left())
     }
 
-    /** Affiche un écran Trains, à côté d'une horloge. [end] complète ses réglages, et la liste des écrans. */
-    private fun show(end: String = "}]}") {
+    private val window get() = controller!!.get().window
+    private fun keepsScreenOn() = window.attributes.flags and FLAG_KEEP_SCREEN_ON != 0
+
+    /** Un doigt au milieu de l'écran. */
+    private fun tap() {
+        val time = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            stage.dispatchTouchEvent(MotionEvent.obtain(time, time + 40, action, stage.width / 2f, stage.height / 2f, 0))
+        }
+        settle(400)
+    }
+
+    /** Ouvre l'appli avec une horloge et un écran Trains. [end] complète ses réglages, et la liste des écrans. */
+    private fun show(end: String = "}]}", pinned: String = "trains-1") {
         val screens = """[{"id":"clock-1","type":"clock"},{"id":"trains-1","type":"trains","key":"$KEY"$end"""
-        app.store.update(JSONObject("""{"pinned":"trains-1","screens":$screens"""))
+        app.store.update(JSONObject("""{"pinned":"$pinned","screens":$screens"""))
         open()
-        assertEquals("trains-1", stage.shownScreen)
+        assertEquals(pinned.ifEmpty { "clock-1" }, stage.shownScreen)
     }
 
     private fun pin(id: String) {

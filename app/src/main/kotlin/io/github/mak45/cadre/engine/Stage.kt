@@ -26,10 +26,11 @@ import io.github.mak45.cadre.system.ScreenPower
 import io.github.mak45.cadre.ui.OverlayView
 import io.github.mak45.cadre.ui.Panels
 import io.github.mak45.cadre.ui.Ui
+import org.json.JSONObject
 import kotlin.math.abs
 
 /**
- * Le chef d'orchestre : choisit l'écran à montrer, gère le défilement, la nuit et les touches.
+ * Le chef d'orchestre : choisit l'écran à montrer, gère le défilement, l'extinction et les touches.
  *
  * Toute décision passe par [refresh], qui recalcule l'état voulu à partir des réglages et de l'heure, et n'agit que
  * s'il a changé. On peut donc l'appeler à tout moment, sans précaution.
@@ -51,8 +52,16 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
     private var shown: Wanted? = null
     private var started = false
     private var room = 0
+
+    // Ces trois heures suivent SystemClock.elapsedRealtime(), qui ne saute jamais.
     private var rotateAt = 0L
-    private var awakeUntil = 0L
+    private var touchedAt = 0L
+
+    /** Fin de l'écran de passage, tant que personne ne s'est manifesté depuis. */
+    private var darkSince: Long? = null
+
+    /** Dernier écran épinglé dont on a tenu compte. */
+    private var chosen = app.store.current.pinned
     private val refresher = Runnable { refresh() }
     private val configChanged = Runnable {
         panels.rebuild()
@@ -102,10 +111,14 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
 
     fun refresh() {
         if (!started) return
+        val time = SystemClock.elapsedRealtime()
+        if (app.store.current.pinned != chosen) touch(time) // choisi ici ou depuis le téléphone : quelqu'un est là
+        if (!panels.isOpen) leavePassingScreen(time)
         val config = app.store.current
+        chosen = config.pinned
         val now = System.currentTimeMillis()
-        val night = NightPolicy(config["night"], app.zone)
-        val mode = if (panels.isOpen) ScreenMode.DAY else night.modeAt(now, awakeUntil)
+        val policy = SleepPolicy(config, app.zone)
+        val mode = if (panels.isOpen) ScreenMode.DAY else policy.modeAt(now, time - touchedAt, darkSince?.let { time - it })
         applyDisplay(config, mode)
         overlay.alpha = if (panels.isOpen) 0f else 1f // sinon l'heure se devine derrière le menu
 
@@ -115,7 +128,20 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
             else -> wantedFor(chooseScreen(config))
         }
         if (wanted != shown) replace(wanted) else if (scene?.showsOverlay == true) overlay.start()
-        scheduleRefresh(config, now, night)
+        scheduleRefresh(config, now, time, policy)
+    }
+
+    /** L'écran de passage a fini son temps : place au noir, et l'affichage habituel attend derrière. */
+    private fun leavePassingScreen(time: Long) {
+        val config = app.store.current
+        if (!SleepPolicy(config, app.zone).isStayOver(time - touchedAt)) return
+        darkSince = time
+        app.store.update(JSONObject().put("pinned", playlist.home(config)))
+    }
+
+    private fun touch(time: Long) {
+        touchedAt = time
+        darkSince = null
     }
 
     /** Passe à la photo, à l'écran ou au style suivant (1) ou précédent (-1). */
@@ -145,9 +171,9 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
         refresh()
     }
 
-    /** Garde l'écran allumé un moment, même la nuit. */
+    /** Quelqu'un est là : l'écran se rallume, ou le reste, même la nuit. */
     fun stayAwake() {
-        awakeUntil = System.currentTimeMillis() + AWAKE_MS
+        touch(SystemClock.elapsedRealtime())
         refresh()
     }
 
@@ -195,7 +221,7 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
     private fun build(wanted: Wanted) {
         val screen = wanted.screen
         when {
-            wanted.mode == ScreenMode.NIGHT_OFF -> return
+            wanted.mode == ScreenMode.BLACK || wanted.mode == ScreenMode.NIGHT_OFF -> return
             wanted.mode == ScreenMode.NIGHT_CLOCK -> {
                 val face = MinimalFace(Look(NIGHT_COLOR, seconds = false, date = false))
                 nightClock = ClockView(activity, app.zone, everySecond = false, face).also {
@@ -247,28 +273,25 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
     }
 
     /** Un seul minuteur : on se réveille au prochain événement utile, pas toutes les secondes. */
-    private fun scheduleRefresh(config: Config, now: Long, night: NightPolicy) {
+    private fun scheduleRefresh(config: Config, now: Long, time: Long, policy: SleepPolicy) {
         app.main.removeCallbacks(refresher)
-        val delays = listOfNotNull(
-            (rotateAt - SystemClock.elapsedRealtime()).takeIf { !paused && playlist.rotates(config) },
-            night.nextChange(now)?.minus(now),
-            (awakeUntil - now).takeIf { it > 0 && config["night"].on("enabled") },
-        )
+        val canRotate = shown?.screen != null && !paused && !panels.isOpen && !app.safeMode && playlist.rotates(config)
+        val delays = listOfNotNull((rotateAt - time).takeIf { canRotate }, policy.nextChange(now, time - touchedAt))
         delays.minOrNull()?.let { app.main.postDelayed(refresher, it.coerceAtLeast(MIN_DELAY_MS)) }
-        night.endOfNight(now)?.let { ScreenPower.wakeAt(activity, it) }
+        policy.endOfNight(now)?.let { ScreenPower.wakeAt(activity, it) }
     }
 
     /** L'heure saute de plusieurs années quand le cadre la récupère sur Internet après une coupure de courant. */
     private val clockChanged = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             shown = null
-            awakeUntil = 0
             refresh()
         }
     }
 
     private var touchFromEdge = false
     private var wakingTouch = false
+    private var wokenAt = 0L
 
     private val gestures = GestureDetector(activity, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(event: MotionEvent) = true
@@ -289,13 +312,16 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
     })
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            // La nuit, le premier contact ne fait que rallumer : pas de menu ouvert par accident.
-            wakingTouch = shownMode != ScreenMode.DAY
+        val action = event.actionMasked
+        if (action == MotionEvent.ACTION_DOWN) {
+            // Écran noir : le doigt qui rallume ne fait que ça, même s'il insiste. Pas de menu ouvert par accident.
+            val time = SystemClock.elapsedRealtime()
+            if (shownMode != ScreenMode.DAY) wokenAt = time
+            wakingTouch = time - wokenAt < WAKING_MS
             val edge = Ui.dp(activity, 28)
             touchFromEdge = event.x < edge || event.x > width - edge || event.y < edge || event.y > height - edge
         }
-        if (event.actionMasked == MotionEvent.ACTION_UP) stayAwake()
+        if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP) stayAwake()
         return wakingTouch || super.dispatchTouchEvent(event)
     }
 
@@ -306,7 +332,8 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
     override fun onTouchEvent(event: MotionEvent): Boolean = gestures.onTouchEvent(event)
 
     private companion object {
-        const val AWAKE_MS = 2 * 60_000L
+        /** Le temps qu'une photo apparaisse : on retape volontiers sur un écran encore noir. */
+        const val WAKING_MS = 1_500L
         const val FADE_OUT_MS = 220L
         const val FADE_IN_MS = 380L
         const val MIN_DELAY_MS = 50L
