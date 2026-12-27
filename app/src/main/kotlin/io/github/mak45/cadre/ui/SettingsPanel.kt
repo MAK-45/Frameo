@@ -47,7 +47,8 @@ class SettingsPanel(
     fun rebuild() {
         val position = scroll.scrollY
         menu.removeAllViews()
-        val sections = listOf("screens" to "Écrans") + app.schema.groups.map { it.id to it.label } + ("info" to "Infos")
+        val sections = listOf("screens" to "Écrans") + app.schema.groups.map { it.id to it.label } +
+            listOf("tablet" to "Tablette", "info" to "Infos")
         sections.forEachIndexed { i, (id, label) ->
             menu.add(
                 Ui.text(context, label, 19f, if (id == section) Ui.ACCENT else Ui.INK).apply {
@@ -65,6 +66,7 @@ class SettingsPanel(
         val content = Ui.column(context).apply { setPadding(dp(16), dp(24), dp(28), dp(28)) }
         when (section) {
             "screens" -> editing?.let(app.store.current::screen)?.let { buildScreen(content, it) } ?: buildScreens(content)
+            "tablet" -> buildTablet(content)
             "info" -> buildInfo(content)
             else -> buildGroup(content)
         }
@@ -129,18 +131,27 @@ class SettingsPanel(
                 screen.name != screen.kind.label -> screen.kind.label
                 else -> null
             }
-            val names = Ui.column(context).add(Ui.text(context, screen.name, 20f))
-            detail?.let { names.add(Ui.text(context, it, 15f, if (problem != null) Ui.WARNING else Ui.FAINT)) }
-            val row = Ui.row(context).apply {
-                setPadding(dp(20), dp(12), dp(12), dp(12))
-                background = Ui.pressable(Ui.CARD, dp(14).toFloat())
-                setOnClickListener { editing = screen.id; scroll.scrollTo(0, 0); rebuild() }
-            }.add(names, gap = 12, weight = 1f)
+            val row = entry(screen.name, detail, if (problem != null) Ui.WARNING else Ui.FAINT) {
+                editing = screen.id
+                scroll.scrollTo(0, 0)
+                rebuild()
+            }
             if (i > 0) row.add(Ui.symbol(context, "↑", "Monter") { move(i, i - 1) })
             if (i < screens.lastIndex) row.add(Ui.symbol(context, "↓", "Descendre") { move(i, i + 1) })
             content.add(row, gap = 8)
         }
         content.add(leftAligned(Ui.button(context, "Ajouter un écran", primary = true) { addScreen() }).apply { setPadding(0, dp(8), 0, 0) })
+    }
+
+    /** Ligne à toucher : un nom et, dessous, ce qu'il y a à savoir. */
+    private fun entry(name: String, detail: String?, color: Int = Ui.FAINT, open: () -> Unit): LinearLayout {
+        val names = Ui.column(context).add(Ui.text(context, name, 20f))
+        detail?.let { names.add(Ui.text(context, it, 15f, color)) }
+        return Ui.row(context).apply {
+            setPadding(dp(20), dp(12), dp(12), dp(12))
+            background = Ui.pressable(Ui.CARD, dp(14).toFloat())
+            setOnClickListener { open() }
+        }.add(names, gap = 12, weight = 1f)
     }
 
     private fun buildScreen(content: LinearLayout, screen: Screen) {
@@ -163,6 +174,18 @@ class SettingsPanel(
                 }, gap = 12)
                 .add(Ui.button(context, "Supprimer") { confirmDelete(screen) }),
         )
+    }
+
+    /** Le cadre reste une tablette Android : ses réglages à elle, et Frameo tant qu'on ne l'a pas désactivée. */
+    private fun buildTablet(content: LinearLayout) {
+        content.add(Ui.title(context, "Tablette"), gap = 6)
+        val hint = "Tout reste accessible. Le bouton « Retour au cadre », en bas de l'écran, te ramène ici."
+        content.add(Ui.text(context, hint, 16f, Ui.FAINT), gap = 16)
+        content.add(entry("Réglages d'Android", "Date et heure, son, applis, stockage, à propos…") { open(Settings.ACTION_SETTINGS) }, gap = 8)
+        content.add(entry("Wi-Fi", "Changer de réseau ou de mot de passe") { open(Settings.ACTION_WIFI_SETTINGS) }, gap = 8)
+        if (DeviceInfo.isFrameoEnabled(context)) {
+            content.add(entry("Frameo", "L'appli d'origine du cadre, avec ses propres réglages") { openFrameo() }, gap = 8)
+        }
     }
 
     private fun buildInfo(content: LinearLayout) {
@@ -195,15 +218,9 @@ class SettingsPanel(
                 gap = 10,
             )
         }
-        val buttons = Ui.row(context).apply { setPadding(0, dp(12), 0, 0) }
-            .add(Ui.button(context, "Réglages d'Android") { open(Settings.ACTION_SETTINGS) }, gap = 12)
-            .add(Ui.button(context, "Wi-Fi") { open(Settings.ACTION_WIFI_SETTINGS) }, gap = 12)
-        if (DeviceInfo.isFrameoEnabled(context)) buttons.add(Ui.button(context, "Ouvrir Frameo") { openFrameo() })
-        content.add(buttons, gap = 16)
-
         val crash = CrashLog.read(context)
         if (crash.isNotEmpty()) {
-            content.add(Ui.text(context, "Dernière erreur", 18f, Ui.FAINT), gap = 4)
+            content.add(Ui.text(context, "Dernière erreur", 18f, Ui.FAINT).apply { setPadding(0, dp(12), 0, 0) }, gap = 4)
             content.add(Ui.text(context, crash.lines().take(8).joinToString("\n"), 13f))
         }
     }
@@ -212,12 +229,12 @@ class SettingsPanel(
         val intent = context.packageManager.getLaunchIntentForPackage(DeviceInfo.FRAMEO_PACKAGE)
             ?: Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(DeviceInfo.FRAMEO_PACKAGE)
         panels.close()
-        ReturnButton.open(context, intent)
+        ReturnButton.open(context, intent, autoReturn = false)
     }
 
     private fun open(action: String) {
         panels.close()
-        ReturnButton.open(context, Intent(action))
+        ReturnButton.open(context, Intent(action), autoReturn = true)
     }
 
     private fun addScreen() {

@@ -2,6 +2,8 @@ package io.github.mak45.cadre
 
 import android.Manifest
 import android.app.Activity
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageInfo
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
@@ -9,8 +11,11 @@ import android.os.Environment
 import android.os.Looper
 import android.os.Process
 import android.os.SystemClock
+import android.provider.Settings
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
 import android.widget.TextView
 import io.github.mak45.cadre.clock.CLOCK_FACES
@@ -22,6 +27,7 @@ import io.github.mak45.cadre.engine.Stage
 import io.github.mak45.cadre.engine.type
 import io.github.mak45.cadre.scenes.ClockScene
 import io.github.mak45.cadre.scenes.StreamScene
+import io.github.mak45.cadre.system.DeviceInfo
 import io.github.mak45.cadre.system.StartGuard
 import io.github.mak45.cadre.ui.MenuMemory
 import io.github.mak45.cadre.ui.OverlayView
@@ -42,7 +48,10 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowProcess
+import org.robolectric.shadows.ShadowSettings
+import org.robolectric.shadows.ShadowWindowManagerImpl
 import java.io.File
 import java.net.Socket
 import java.util.Calendar
@@ -140,6 +149,7 @@ class AppTest {
 
     private fun showMenus(name: String, width: Int, height: Int) {
         app.weather.latest = sampleWeather()
+        installFrameo()
         open()
         stage.panels.openMenu()
         settle(500)
@@ -151,11 +161,12 @@ class AppTest {
         settle(1_500)
         assertTrue("choisir un mode laisse le menu ouvert, pour voir le résultat derrière", stage.panels.isOpen)
         Captures.save("menu-horloge-$name", width, height) { stage.draw(it) }
-        for (section in listOf("screens") + app.schema.groups.map { it.id } + listOf("info")) {
+        for (section in listOf("screens") + app.schema.groups.map { it.id } + listOf("tablet", "info")) {
             stage.panels.openSettings(section)
             settle(500)
             Captures.save("reglages-$section-$name", width, height) { stage.draw(it) }
         }
+        assertNotNull("Frameo reste accessible tant qu'elle n'est pas désactivée", run { stage.panels.openSettings("tablet"); labelled("Frameo") })
         configure("""{"night":{"enabled":true,"weekend":"other"}}""")
         stage.panels.openSettings("night")
         settle(500)
@@ -290,6 +301,32 @@ class AppTest {
     }
 
     @Test
+    fun `dans les reglages d'Android, l'ecran reste allume et le cadre revient tout seul`() {
+        ShadowSettings.setCanDrawOverlays(true)
+        open()
+        stage.panels.openSettings("tablet")
+        press("Réglages d'Android")
+        assertFalse(stage.panels.isOpen)
+        assertEquals(Settings.ACTION_SETTINGS, shadowOf(app).nextStartedActivity.action)
+        controller!!.pause().stop() // Android passe devant
+        val windows = Shadow.extract<ShadowWindowManagerImpl>(app.getSystemService(WindowManager::class.java)).views
+        val button = windows.single { (it as? TextView)?.text == "← Retour au cadre" }
+        assertTrue((button.layoutParams as WindowManager.LayoutParams).flags and FLAG_KEEP_SCREEN_ON != 0)
+
+        settle(9 * 60_000)
+        button.dispatchTouchEvent(MotionEvent.obtain(0, 0, MotionEvent.ACTION_OUTSIDE, 0f, 0f, 0))
+        settle(9 * 60_000)
+        assertNull("quelqu'un s'en sert encore", shadowOf(app).nextStartedActivity)
+        settle(60_000)
+        assertEquals("dix minutes sans contact", MainActivity::class.java.name, shadowOf(app).nextStartedActivity.component!!.className)
+        controller!!.restart().start().resume()
+        settle(1_500)
+        assertFalse("le bouton s'en va", button.isAttachedToWindow)
+        settle(20 * 60_000)
+        assertNull("et ne rappelle plus personne", shadowOf(app).nextStartedActivity)
+    }
+
+    @Test
     fun `l'ecran eteint libere tout, et le rallumer retrouve l'affichage`() {
         open()
         controller!!.pause().stop()
@@ -353,6 +390,14 @@ class AppTest {
         crashFile().delete()
     }
 
+    private fun installFrameo() {
+        val frameo = PackageInfo().apply {
+            packageName = DeviceInfo.FRAMEO_PACKAGE
+            applicationInfo = ApplicationInfo().also { it.packageName = packageName }
+        }
+        shadowOf(app.packageManager).installPackage(frameo)
+    }
+
     private fun crashFile() = File(app.filesDir, "derniere-erreur.txt")
     private fun crashReport() = crashFile().let { if (it.exists()) it.readText() else "" }
 
@@ -397,8 +442,10 @@ class AppTest {
         else -> null
     }
 
+    /** Ce qu'on toucherait pour [label] : le bouton lui-même, ou la ligne qui porte ce texte. */
     private fun labelled(label: String) =
         find(stage.panels) { it.isClickable && (it.contentDescription == label || (it as? TextView)?.text == label) }
+            ?: find(stage.panels) { it.isClickable && it != stage.panels.getChildAt(0) && find(it) { text -> (text as? TextView)?.text == label } != null }
 
     private fun press(label: String) {
         labelled(label)!!.performClick()
