@@ -57,8 +57,8 @@ minSdk 23, targetSdk 28 volontaire (accès direct à la carte SD). Détails et i
   de processeur (`docs/architecture.md`). Rien n'est dessiné tant que rien ne bouge.
 - **Aucun service tiers**, sauf Open-Meteo pour la météo, Île-de-France Mobilités pour les trains et GitHub pour les mises à
   jour. Rien ne doit sortir du réseau local sans être demandé.
-- **`main` part sur le cadre.** Tout ce qui y arrive est publié, et installé par le cadre dans la demi-heure, parfois sans que
-  personne ne le regarde. N'y mets que ce qui a passé tous les contrôles.
+- **`main` part sur le cadre.** Tout changement de l'appli qui y arrive est publié, et installé par le cadre dans la demi-heure,
+  parfois sans que personne ne le regarde. N'y mets que ce qui a passé tous les contrôles.
 - **Le dépôt est public.** Jamais de photo personnelle, d'adresse IP réelle, de code de télécommande ni de clé.
 
 ## Pièges connus

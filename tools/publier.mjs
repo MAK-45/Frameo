@@ -10,7 +10,13 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const MAX_CHANGES = 10;
 
-/** `root` : le projet, déjà compilé. `output` : le dossier où écrire. */
+/** Ce qui ne change rien à l'appli. Tout autre fichier compte : mieux vaut une version de trop qu'une version oubliée. */
+const ELSEWHERE = ["docs", "tools", "renderer", ".claude", ".github", "*.md", "*/src/test/*"];
+
+/**
+ * `root` : le projet, déjà compilé. `output` : le dossier où écrire. Sans aucun changement dans la liste, il n'y a rien à
+ * publier : les cadres redémarreraient pour rien.
+ */
 export function prepare(root, output) {
   const build = path.join(root, "app/build/outputs/apk/release");
   // Le numéro vient de l'APK lui-même. Recalculé ici, il pourrait différer, et les cadres réinstalleraient sans fin la même version.
@@ -33,7 +39,7 @@ function titleOf(code) {
   return `Version du ${day} à ${text({ hour: "2-digit", minute: "2-digit" })}`;
 }
 
-/** Les titres des commits depuis la version précédente, du plus récent au plus ancien. */
+/** Les titres des commits qui ont changé l'appli depuis la version précédente, du plus récent au plus ancien. */
 function changesSinceLastVersion(git) {
   let range = ["-n", String(MAX_CHANGES)]; // toute première version : les derniers commits, pas les cent d'avant
   try {
@@ -41,7 +47,8 @@ function changesSinceLastVersion(git) {
   } catch {
     // Aucune étiquette.
   }
-  const subjects = git("log", "--no-merges", "--format=%s", ...range).split("\n").filter(Boolean);
+  const files = [".", ...ELSEWHERE.map((name) => `:(exclude)${name}`)];
+  const subjects = git("log", "--no-merges", "--format=%s", ...range, "--", ...files).split("\n").filter(Boolean);
   const others = subjects.length - MAX_CHANGES;
   return others > 0 ? [...subjects.slice(0, MAX_CHANGES), others === 1 ? "et un autre changement" : `et ${others} autres changements`] : subjects;
 }

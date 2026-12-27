@@ -200,8 +200,8 @@ le cadre, Android refuse : la commande te dit alors quoi faire.
 Dans Réglages → **Mises à jour** : la version du cadre, ce que change la nouvelle, « Chercher maintenant », et le choix entre
 « Les installer », « Me prévenir » et « Ne pas chercher ».
 
-- **D'où viennent les versions ?** Chaque changement de la branche `main` de ce dépôt est compilé, testé et publié en quelques
-  minutes. Le dépôt doit rester public : le cadre n'a pas de compte GitHub.
+- **D'où viennent les versions ?** Chaque changement de l'appli sur la branche `main` de ce dépôt est compilé, testé et publié
+  en quelques minutes. Le dépôt doit rester public : le cadre n'a pas de compte GitHub.
 - **Qui peut changer l'appli de ton cadre ?** Toute personne qui peut écrire sur `main`. Protège donc ton compte GitHub par la
   [double authentification](https://docs.github.com/fr/authentication/securing-your-account-with-two-factor-authentication-2fa).
 - **Une nouvelle version plante ?** Le cadre se met en sécurité, avec une simple horloge, et continue à chercher : la version

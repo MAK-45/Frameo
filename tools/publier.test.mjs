@@ -18,8 +18,14 @@ beforeEach(() => {
 });
 
 const git = (...words) => execFileSync("git", ["-c", "user.name=Essai", "-c", "user.email=essai@example.com", ...words], { cwd: root, stdio: "pipe" });
-const commit = (subject) => git("commit", "-q", "--allow-empty", "-m", subject);
 const read = (name) => fs.readFileSync(path.join(output, name), "utf8");
+
+function commit(subject, file = "app/src/main/kotlin/Cadre.kt") {
+  fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+  fs.appendFileSync(path.join(root, file), `${subject}\n`);
+  git("add", file);
+  git("commit", "-q", "-m", subject);
+}
 
 function compile(versionCode) {
   const build = path.join(root, "app/build/outputs/apk/release");
@@ -53,6 +59,15 @@ test("les suivantes ne disent que ce qui a changé depuis, sans les fusions", ()
 
   git("tag", "v179844552"); // compilation relancée pour une version déjà publiée
   assert.deepEqual(prepare(root, output).changes, ["Corrige la météo"]);
+});
+
+test("la documentation, les outils et les tests ne font pas une nouvelle version", () => {
+  commit("Montre les trains");
+  git("tag", "v179844000");
+  for (const file of ["README.md", "docs/installation.md", "tools/cadre.mjs", "app/src/test/kotlin/AppTest.kt", ".github/workflows/build.yml"]) commit(file, file);
+  assert.deepEqual(prepare(root, output).changes, []);
+  commit("Accélère l'horloge", "gradle/libs.versions.toml");
+  assert.deepEqual(prepare(root, output).changes, ["Accélère l'horloge"], "et la suivante n'en parle pas");
 });
 
 test("une longue liste est abrégée", () => {

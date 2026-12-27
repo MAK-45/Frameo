@@ -55,7 +55,7 @@ jobs:
       - run: npm ci --prefix renderer
       - run: npm test --prefix renderer
 
-  # Chaque changement de main devient une version, que les cadres trouvent et installent.
+  # Chaque changement de l'appli sur main devient une version, que les cadres trouvent et installent.
   publier:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [appli, outils]
@@ -72,8 +72,10 @@ jobs:
           name: cadre-apk
       - run: |
           version="v$(jq .code version.json)"
+          if [ "$(jq '.changes | length' version.json)" = 0 ]; then
+            echo "L'appli n'a pas changé : pas de nouvelle version."
           # Compilation relancée : c'est déjà fait. Un brouillon, lui, vient d'une publication interrompue.
-          if [ "$(gh release view "$version" --json isDraft --jq .isDraft)" != false ]; then
+          elif [ "$(gh release view "$version" --json isDraft --jq .isDraft)" != false ]; then
             gh release create "$version" cadre.apk version.json --target "$GITHUB_SHA" --latest \
               --title "$(jq -r .title version.json)" --notes-file notes.md
           fi

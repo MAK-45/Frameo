@@ -72,7 +72,8 @@ minimum de lumière, sans scène en mémoire ni minuteur à court terme. Couper 
 publiée. `tools/publier.mjs` y joint `version.json` : son numéro, sa taille, et les titres des commits, que le cadre affiche. Le
 numéro est l'heure du dernier commit : personne n'a à le changer, et comparer deux nombres suffit à savoir si une version est
 plus récente. Le cadre lit une adresse fixe (`releases/latest/download/version.json`), pas l'API de GitHub, dont le nombre de
-demandes est limité.
+demandes est limité. Un changement qui ne touche que la documentation, les outils ou les tests ne publie rien : le cadre
+redémarrerait pour rien.
 
 **S'installer sans demander, sans root.** Android 8.1 demande un accord à chaque installation, sauf à l'appli « propriétaire de
 l'appareil ». `automatiser` donne ce rôle à l'appli, qui ne se sert d'aucun de ses autres pouvoirs. Elle seule peut le rendre
