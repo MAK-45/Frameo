@@ -62,6 +62,18 @@ class Updater(private val app: CadreApp) {
     /** La session d'installation confiée à Android, dont on attend la réponse. */
     private var session: Int? = null
 
+    /** Android se met au travail. S'il avait posé une question, c'est que quelqu'un vient de dire oui. */
+    private val onProgress = object : PackageInstaller.SessionCallback() {
+        override fun onProgressChanged(id: Int, progress: Float) {
+            if (id == session && progress > HANDED_OVER) state = state.copy(step = UpdateStep.INSTALLING)
+        }
+
+        override fun onCreated(id: Int) = Unit
+        override fun onBadgingChanged(id: Int) = Unit
+        override fun onActiveChanged(id: Int, active: Boolean) = Unit
+        override fun onFinished(id: Int, success: Boolean) = Unit
+    }
+
     /** Vrai si Android laisse l'appli installer sans demander. */
     private val isTrusted: Boolean get() = DeviceOwner.isThisApp(app)
 
@@ -72,6 +84,7 @@ class Updater(private val app: CadreApp) {
     private val mode: String get() = app.store.current["update"].text("mode")
 
     fun start() {
+        installer.registerSessionCallback(onProgress, app.main)
         // Lancée depuis Android Studio, une version de mise au point ne doit pas se faire remplacer pendant qu'on l'essaie.
         if (app.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) follow()
     }
@@ -205,10 +218,11 @@ class Updater(private val app: CadreApp) {
         state = state.copy(step = UpdateStep.CONFIRMING)
         app.remote.display?.panels?.close()
         ScreenPower.turnOn(app, QUESTION_MS)
-        ReturnButton.open(app, question, returnAfter = QUESTION_MS)
+        // Sans CLEAR_TASK, Android ressortirait une ancienne question restée sans réponse, et lui dire oui ne ferait rien.
+        ReturnButton.open(app, question.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK), returnAfter = QUESTION_MS)
     }
 
-    /** Le cadre revient au premier plan : la question d'Android n'est plus à l'écran, quelle qu'ait été la réponse. */
+    /** Le cadre revient au premier plan : la question d'Android n'est plus à l'écran. Si c'est un oui, [onProgress] le dira. */
     fun onReturn() {
         if (state.step == UpdateStep.CONFIRMING) stopWith(null)
     }
@@ -308,6 +322,9 @@ class Updater(private val app: CadreApp) {
 
         /** Sans réponse à la question d'Android, le cadre reprend sa place. */
         const val QUESTION_MS = 3 * 60_000L
+
+        /** Avancement d'une session dont Android a tout reçu, mais qu'il n'a pas commencé à installer. */
+        const val HANDED_OVER = 0.8f
         const val TIMEOUT_MS = 20_000
         const val MAX_DESCRIPTION_BYTES = 64 * 1024
     }

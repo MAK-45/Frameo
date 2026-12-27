@@ -80,7 +80,9 @@ class UpdaterTest : FrameTest() {
         assertEquals(1, downloads)
         assertEquals(UpdateStep.INSTALLING, updater.state.step)
         reply(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("question"))
-        assertEquals("question", shadowOf(app).nextStartedActivity.action)
+        val question = shadowOf(app).nextStartedActivity
+        assertEquals("question", question.action)
+        assertTrue("elle remplace une question d'avant, restée sans réponse", question.flags and Intent.FLAG_ACTIVITY_CLEAR_TASK != 0)
         assertFalse(stage.panels.isOpen)
         assertEquals("Android demande ton accord, sur l'écran du cadre.", app.remote.state().getJSONObject("update").getString("status"))
 
@@ -102,6 +104,25 @@ class UpdaterTest : FrameTest() {
         assertNull("répondre « Annuler » n'est pas une panne", updater.state.trouble)
         tap()
         assertNotNull("elle attend toujours", says("Nouvelle version du "))
+    }
+
+    @Test
+    fun `apres un oui, le telephone sait que le cadre s'installe et va redemarrer`() {
+        open()
+        updater.search()
+        settle(500)
+        updater.install()
+        settle(500)
+        val android = shadowOf(app.packageManager.packageInstaller)
+        reply(PackageInstaller.STATUS_PENDING_USER_ACTION, Intent("question"))
+        android.setSessionProgress(lastSession(), 0.8f)
+        settle(500)
+        assertEquals("tout est reçu, mais personne n'a répondu", UpdateStep.CONFIRMING, updater.state.step)
+        controller!!.pause().stop().restart().start().resume() // la question se referme
+        android.setSessionProgress(lastSession(), 0.9f)
+        settle(500)
+        assertEquals("Installation… L'appli va redémarrer.", app.remote.state().getJSONObject("update").getString("status"))
+        assertTrue(app.remote.state().getJSONObject("update").getBoolean("busy"))
     }
 
     @Test
