@@ -18,6 +18,7 @@ import io.github.mak45.cadre.system.CrashLog
 import io.github.mak45.cadre.system.DeviceInfo
 import io.github.mak45.cadre.system.ReturnButton
 import io.github.mak45.cadre.ui.Ui.add
+import io.github.mak45.cadre.update.Releases
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -75,6 +76,11 @@ class SettingsPanel(
         scroll.post { scroll.scrollTo(0, position) }
     }
 
+    /** Une mise à jour avance : seule sa section en parle. */
+    fun onUpdate() {
+        if (section == "update") rebuild()
+    }
+
     /** Revient de l'écran modifié vers la liste. Renvoie faux si on y est déjà. */
     fun back(): Boolean {
         if (editing == null) return false
@@ -99,7 +105,30 @@ class SettingsPanel(
             },
             gap = 16,
         )
-        if (group.id == "remote") buildQr(content)
+        when (group.id) {
+            "remote" -> buildQr(content)
+            "update" -> buildUpdate(content)
+        }
+    }
+
+    /** La version qui tourne, celle qui attend, et de quoi ne pas attendre la prochaine recherche. */
+    private fun buildUpdate(content: LinearLayout) {
+        val state = app.updater.state
+        val now = System.currentTimeMillis()
+        val status = listOf("Sur ce cadre : ${Releases.name(state.installed, app.zone, now)}.", state.status(app.zone))
+        content.add(Ui.text(context, status.joinToString("\n").trim(), 18f), gap = 16)
+        val release = state.waiting
+        if (release != null) {
+            content.add(Ui.text(context, "Nouvelle ${Releases.name(release.code, app.zone, now)}", 20f, Ui.ACCENT), gap = 6)
+            release.changes.forEach { content.add(Ui.text(context, "•  $it", 18f), gap = 4) }
+        }
+        state.trouble?.let { content.add(Ui.text(context, it.message, 18f, Ui.WARNING).apply { setPadding(0, dp(8), 0, 0) }, gap = 4) }
+        if (!state.isBusy) {
+            val buttons = Ui.row(context).apply { setPadding(0, dp(12), 0, dp(12)) }
+            if (release != null) buttons.add(Ui.button(context, "Installer", primary = true) { app.updater.install() }, gap = 12)
+            content.add(buttons.add(Ui.button(context, "Chercher maintenant") { app.updater.search() }))
+        }
+        content.add(Ui.text(context, app.updater.hint(), 16f, Ui.FAINT))
     }
 
     private fun buildQr(content: LinearLayout) {
@@ -200,7 +229,8 @@ class SettingsPanel(
             "Écran" to info.getString("screen"),
             "Navigateur intégré" to info.getString("webview"),
             "Mémoire" to "${info.getInt("freeMb")} Mo libres sur ${info.getInt("ramMb")} Mo",
-            "Cette appli" to "version ${info.getString("app")}, ${info.getInt("appMb")} Mo utilisés",
+            "Cette appli" to "${Releases.name(app.updater.state.installed, app.zone, System.currentTimeMillis())}, " +
+                "${info.getInt("appMb")} Mo utilisés",
             app.governor.takeIf { it.rate > 0 }?.let {
                 "Horloges en relief" to "${it.rate} images par seconde, finesse ${Math.round(it.scale * 100)} %"
             },
@@ -229,12 +259,12 @@ class SettingsPanel(
         val intent = context.packageManager.getLaunchIntentForPackage(DeviceInfo.FRAMEO_PACKAGE)
             ?: Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(DeviceInfo.FRAMEO_PACKAGE)
         panels.close()
-        ReturnButton.open(context, intent, autoReturn = false)
+        ReturnButton.open(context, intent)
     }
 
     private fun open(action: String) {
         panels.close()
-        ReturnButton.open(context, Intent(action), autoReturn = true)
+        ReturnButton.open(context, Intent(action), returnAfter = AWAY_MS)
     }
 
     private fun addScreen() {
@@ -274,4 +304,9 @@ class SettingsPanel(
     private fun leftAligned(view: View) = Ui.row(context).apply { addView(view) }
 
     private fun dp(value: Int) = Ui.dp(context, value)
+
+    private companion object {
+        /** Sans contact pendant ce temps, on a sans doute fini avec les réglages d'Android. */
+        const val AWAY_MS = 10 * 60_000L
+    }
 }

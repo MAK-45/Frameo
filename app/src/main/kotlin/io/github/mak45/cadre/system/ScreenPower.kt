@@ -43,13 +43,14 @@ object ScreenPower {
         }
     }
 
+    /** Allume l'écran, et l'empêche de s'éteindre pendant [forMs]. */
     @Suppress("DEPRECATION") // seul moyen de rallumer l'écran depuis l'arrière-plan
     @SuppressLint("WakelockTimeout")
-    fun turnOn(context: Context) {
+    fun turnOn(context: Context, forMs: Long = 3_000) {
         val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         power.newWakeLock(
             PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "cadre:reveil",
-        ).acquire(3_000)
+        ).acquire(forMs)
     }
 
     /** Programme le rallumage à [time], même si le cadre s'est mis en veille profonde. */

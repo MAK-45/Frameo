@@ -27,8 +27,7 @@ class RemoteService(private val app: CadreApp) : FrameControl {
     private val api = RemoteApi(app.store, app.schema, this, ::asset)
     private val server = HttpServer { request ->
         api.handle(request).also { response ->
-            // On vient de scanner le QR code et on commande : le menu du cadre ne doit pas cacher le résultat.
-            if (request.method != "GET" && response.status == 200) app.main.post { display?.panels?.close() }
+            if (request.method != "GET" && response.status == 200) app.main.post { display?.onCommand() }
         }
     }
 
@@ -92,6 +91,7 @@ class RemoteService(private val app: CadreApp) : FrameControl {
                     .put("count", photos.index.size).put("unreadable", photos.index.unreadable),
             )
             .put("problems", problems)
+            .put("update", app.updater.describe())
             .put("solid", JSONObject().put("rate", app.governor.rate).put("percent", Math.round(app.governor.scale * 100)))
             .put("device", DeviceInfo.read(app))
             .put("lastCrash", CrashLog.read(app))
@@ -108,6 +108,12 @@ class RemoteService(private val app: CadreApp) : FrameControl {
                 stage.stayAwake()
             }
             "leaveSafeMode" -> { _ -> app.leaveSafeMode() }
+            "searchUpdate" -> { _ -> app.updater.search() }
+            "installUpdate" -> { stage ->
+                ScreenPower.turnOn(app) // Android demandera peut-être un accord sur l'écran
+                stage.stayAwake()
+                app.updater.install()
+            }
             else -> return false
         }
         app.main.post { display?.let(act) }

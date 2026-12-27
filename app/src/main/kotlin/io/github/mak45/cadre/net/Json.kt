@@ -4,7 +4,12 @@ import org.json.JSONException
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.UnknownHostException
+
+/** Vrai si c'est Internet qui manque, et non le site qui répond mal. */
+val IOException.isOffline: Boolean get() = this is UnknownHostException || this is ConnectException
 
 /** Lit une réponse JSON d'au plus [limit] octets. Toute erreur, y compris de format, devient une [IOException]. */
 fun HttpURLConnection.readJson(limit: Int): JSONObject {

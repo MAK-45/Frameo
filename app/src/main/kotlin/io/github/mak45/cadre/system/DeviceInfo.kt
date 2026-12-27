@@ -28,7 +28,6 @@ object DeviceInfo {
             .put("ramMb", memory.totalMem / MB)
             .put("freeMb", memory.availMem / MB)
             .put("appMb", Debug.getPss() / 1024)
-            .put("app", version(context, context.packageName))
     }
 
     fun memory(context: Context) = ActivityManager.MemoryInfo().also {

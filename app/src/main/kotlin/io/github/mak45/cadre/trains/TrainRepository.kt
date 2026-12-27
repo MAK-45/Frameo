@@ -2,13 +2,12 @@ package io.github.mak45.cadre.trains
 
 import android.os.SystemClock
 import io.github.mak45.cadre.CadreApp
+import io.github.mak45.cadre.net.isOffline
 import io.github.mak45.cadre.net.readJson
 import org.json.JSONException
 import java.io.IOException
-import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.UnknownHostException
 
 /** Ce qu'un écran veut suivre : un trajet, et la clé qui donne accès à ses horaires. */
 data class Trip(val key: String, val from: String, val to: String)
@@ -134,7 +133,7 @@ class TrainRepository(private val app: CadreApp) {
         } catch (_: JSONException) {
             Answer(Trouble.SERVICE)
         } catch (error: IOException) {
-            Answer(if (error is UnknownHostException || error is ConnectException) Trouble.OFFLINE else Trouble.SERVICE)
+            Answer(if (error.isOffline) Trouble.OFFLINE else Trouble.SERVICE)
         } finally {
             connection.disconnect()
         }

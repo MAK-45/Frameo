@@ -43,6 +43,12 @@ class SleepPolicy(config: Config, private val zone: TimeZone) {
         return if (isAlone) ScreenMode.BLACK else ScreenMode.DAY
     }
 
+    /**
+     * Vrai si l'appli peut redémarrer sans gêner personne, pour se mettre à jour. Jamais dans le noir : elle rallume l'écran en
+     * démarrant. Ni sur un écran de passage : quelqu'un le lit, et son temps repartirait de zéro.
+     */
+    fun canRestart(mode: ScreenMode, quiet: Long): Boolean = mode == ScreenMode.DAY && stay == null && quiet >= CALM
+
     /** Dans combien de temps [modeAt] pourra répondre autre chose. Null si seul un doigt peut le faire changer d'avis. */
     fun nextChange(now: Long, quiet: Long): Long? {
         val delays = nights(now).flatMapTo(ArrayList()) { listOf(it.start - now, it.end - now) }
@@ -90,6 +96,9 @@ class SleepPolicy(config: Config, private val zone: TimeZone) {
 
         /** La nuit, le temps que l'écran reste allumé après un contact. */
         const val AWAKE = 2 * MINUTE
+
+        /** Au bout de ce temps sans contact, on suppose qu'il n'y a plus personne devant le cadre. */
+        const val CALM = 2 * MINUTE
         val WEEKEND = setOf(Calendar.SATURDAY, Calendar.SUNDAY)
     }
 }

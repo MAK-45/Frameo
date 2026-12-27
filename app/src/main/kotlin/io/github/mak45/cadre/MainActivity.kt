@@ -2,6 +2,7 @@ package io.github.mak45.cadre
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -27,6 +28,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         ReturnButton.hide(this)
+        app.updater.onReturn()
         stage.start()
     }
 
@@ -65,5 +67,11 @@ class MainActivity : Activity() {
             View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
             View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
             View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+    }
+
+    companion object {
+        /** Ramène l'appli devant, quel que soit l'écran affiché. */
+        fun open(context: Context) =
+            context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }

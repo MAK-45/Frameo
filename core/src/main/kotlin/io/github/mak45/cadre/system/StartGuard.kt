@@ -12,9 +12,14 @@ import java.io.IOException
  */
 class StartGuard(private val file: File) {
 
-    /** Enregistre un démarrage. Renvoie vrai s'il faut démarrer en mode sans échec. */
-    fun registerStart(now: Long): Boolean {
-        val recent = read().filter { it in (now - WINDOW_MS)..now } + now
+    /**
+     * Enregistre un démarrage. Renvoie vrai s'il faut démarrer en mode sans échec. [updatedAt] : quand l'appli a été mise à jour.
+     * Les plantages d'avant ne disent rien de la nouvelle version, qui les a peut-être corrigés.
+     */
+    fun registerStart(now: Long, updatedAt: Long = 0): Boolean {
+        // L'horloge du cadre recule après une coupure de courant : une mise à jour « future » ne doit pas couper la protection.
+        val since = maxOf(now - WINDOW_MS, updatedAt.takeIf { it <= now } ?: 0)
+        val recent = read().filter { it in since..now } + now
         write(recent.takeLast(LIMIT))
         return recent.size >= LIMIT
     }

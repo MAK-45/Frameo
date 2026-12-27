@@ -212,9 +212,33 @@ class EngineTest {
     }
 
     @Test
+    fun `une mise a jour remet a zero le compte des plantages, sauf si l'horloge a recule entre-temps`() {
+        val file = File(folder.root, "demarrages")
+        fun crash() = repeat(StartGuard.LIMIT) { StartGuard(file).registerStart(1_000_000L + it * 10_000) }
+        crash()
+        assertTrue("la même version a planté quatre fois", StartGuard(file).registerStart(1_040_000, updatedAt = 900_000))
+        assertFalse("la nouvelle a droit à sa chance", StartGuard(file).registerStart(1_050_000, updatedAt = 1_045_000))
+        StartGuard(file).clear()
+        crash()
+        assertTrue("mise à jour « dans le futur »", StartGuard(file).registerStart(1_050_000, updatedAt = 9_000_000))
+    }
+
+    @Test
     fun `des demarrages espaces sont normaux`() {
         val guard = StartGuard(File(folder.root, "demarrages"))
         assertTrue((0..10L).none { guard.registerStart(it * StartGuard.WINDOW_MS) })
+    }
+
+    @Test
+    fun `l'appli ne redemarre pour se mettre a jour que si personne ne s'en apercoit`() {
+        val usual = SleepPolicy(config, PARIS)
+        assertTrue(usual.canRestart(ScreenMode.DAY, quiet = 2 * MINUTE))
+        assertFalse("quelqu'un vient d'y toucher", usual.canRestart(ScreenMode.DAY, quiet = MINUTE))
+        for (dark in listOf(ScreenMode.BLACK, ScreenMode.NIGHT_CLOCK, ScreenMode.NIGHT_OFF)) {
+            assertFalse("elle rallumerait l'écran : $dark", usual.canRestart(dark, quiet = 5 * HOUR))
+        }
+        assertFalse("quelqu'un lit les trains", SleepPolicy(visiting(), PARIS).canRestart(ScreenMode.DAY, quiet = 10 * MINUTE))
+        assertTrue("les trains restent toujours affichés", SleepPolicy(visiting(""""stay":"0""""), PARIS).canRestart(ScreenMode.DAY, quiet = 10 * MINUTE))
     }
 
     /** Extinction à heures fixes. [more] complète les réglages du groupe. */

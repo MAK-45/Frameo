@@ -2,6 +2,8 @@
 // Les formulaires sont construits à partir de /api/schema : un réglage ajouté dans l'appli apparaît ici tout seul.
 
 const STATE_EVERY_MS = 4000;
+const BUSY_EVERY_MS = 1000; // une mise à jour avance : on la suit de plus près
+const RESTART_MS = 90_000; // le temps laissé au cadre pour redémarrer l'appli
 
 const page = document.getElementById("page");
 const tabs = document.getElementById("tabs");
@@ -15,6 +17,8 @@ let editing = null; // identifiant de l'écran en cours de réglage
 let previewUrl = null; // dernière image reçue
 let previewTimer;
 let dragging = false; // un curseur suit le doigt : ne rien redessiner sous lui
+let version; // celle de l'appli quand cette page a été chargée
+let heardAt = 0; // dernière réponse du cadre
 
 // ---------------------------------------------------------------- Échanges avec le cadre
 
@@ -88,9 +92,11 @@ async function act(action) {
 async function refreshState() {
   try {
     state = await get("/api/state");
+    heardAt = Date.now();
     if (state.revision !== config.revision) config = await get("/api/config");
   } catch (error) {
-    fail(error);
+    // Pendant une mise à jour, l'appli s'arrête quelques secondes : la page dit déjà pourquoi.
+    if (error.status !== 0 || !state.update.busy || Date.now() - heardAt > RESTART_MS) fail(error);
   }
 }
 
@@ -203,7 +209,7 @@ function renderLogin(message) {
 }
 
 function viewNow() {
-  const asleep = state.mode !== "DAY";
+  const asleep = state.mode !== "DAY" && !isInstalling();
   const pinned = config.screens.find((screen) => screen.id === config.pinned);
   const shown = config.screens.find((screen) => screen.id === state.screen);
   const unused = schema.screenTypes.filter((type) => !config.screens.some((screen) => screen.type === type.id));
@@ -211,6 +217,7 @@ function viewNow() {
   const choose = (id) => () => display(id);
   return [
     viewPreview(),
+    viewNews(),
     asleep && h("p", { class: "now" }, state.mode === "NIGHT_CLOCK" ? "Le cadre est en mode nuit." : "L'écran du cadre est éteint."),
     asleep && h("div", { class: "actions" }, h("button", { class: "primary", onclick: () => act("wake") }, "Rallumer")),
     state.safeMode && h("p", { class: "warning" }, "Mode sans échec : l'affichage a planté plusieurs fois de suite."),
@@ -232,6 +239,17 @@ function viewNow() {
   ];
 }
 
+/** Une nouvelle version attend un accord, ou s'installe. Rien à dire si le cadre s'en occupera tout seul. */
+function viewNews() {
+  const { waiting, alone, busy, status, trouble } = state.update;
+  return waiting && (busy || !alone) && h("div", { class: "card news" },
+    h("p", {}, busy ? status : `Nouvelle ${waiting}`, trouble && h("small", { class: "warning" }, trouble)),
+    !busy && h("button", { id: "news-install", class: "primary", onclick: () => act("installUpdate") }, "Installer"));
+}
+
+/** Android passe alors devant l'appli pour demander un accord : le cadre ne montre plus rien, mais il n'est pas éteint. */
+const isInstalling = () => state.update.waiting && state.update.busy;
+
 /** Ce que montre le cadre, gardé en haut de la page : on voit l'effet de chaque réglage sans quitter le doigt des yeux. */
 function viewPreview() {
   const [width, height] = (state.device.screen.match(/\d+/g) ?? [16, 10]).map(Number);
@@ -240,7 +258,7 @@ function viewPreview() {
   return h("div", { class: "stage" }, h("div", { class: "frame", style: `--ratio: ${width / height}` },
     h("div", {},
       h("img", { alt: "Ce que montre le cadre en ce moment", src: visible, hidden: !visible }),
-      h("span", { hidden: visible }, dark ? "Écran éteint" : "Aperçu…"))));
+      h("span", { hidden: visible }, isInstalling() ? "Mise à jour…" : dark ? "Écran éteint" : "Aperçu…"))));
 }
 
 /** Écran noir ou coupé : rien à photographier. */
@@ -310,17 +328,32 @@ function viewSettings() {
       h("h2", {}, group.label),
       h("div", { class: "card" }, usefulFields(group.fields, config[group.id]).map((item) =>
         field(item, config[group.id][item.key], (value) => saveSetting(group.id, item.key, value)))),
+      group.id === "update" && viewUpdate(),
     ]),
   ];
 }
 
+/** La version qui tourne, celle qui attend, et de quoi ne pas attendre la prochaine recherche. */
+function viewUpdate() {
+  const { version, waiting, changes, status, trouble, hint, busy } = state.update;
+  return h("div", { class: "update" },
+    h("p", {}, `Sur ce cadre : ${version}. ${status}`),
+    waiting && h("p", {}, h("strong", {}, `Nouvelle ${waiting}`)),
+    changes.length > 0 && h("ul", {}, changes.map((change) => h("li", {}, change))),
+    trouble && h("p", { class: "warning" }, trouble),
+    !busy && h("div", { class: "actions" },
+      waiting && h("button", { id: "install", class: "primary", onclick: () => act("installUpdate") }, "Installer"),
+      h("button", { id: "search", onclick: () => act("searchUpdate") }, "Chercher maintenant")),
+    hint && h("p", { class: "hint" }, hint));
+}
+
 function viewInfo() {
-  const { device, photos } = state;
+  const { device, photos, update } = state;
   const lines = [
     ["Android", `${device.android} (API ${device.api})`], ["Modèle", device.model], ["Processeur", device.chip],
     ["Système", device.firmware], ["Écran", device.screen], ["Navigateur intégré", device.webview],
     ["Mémoire", `${device.freeMb} Mo libres sur ${device.ramMb} Mo`],
-    ["Cette appli", `version ${device.app}, ${device.appMb} Mo utilisés`],
+    ["Cette appli", `${update.version}, ${device.appMb} Mo utilisés`],
     state.solid.rate > 0 && ["Horloges en relief", `${state.solid.rate} images par seconde, finesse ${state.solid.percent} %`],
     ["Photos", `${photos.count} ${photos.card ? "sur la carte SD" : "en mémoire interne"}`],
   ];
@@ -489,8 +522,11 @@ async function load() {
   try {
     [schema, config, state] = await Promise.all([get("/api/schema"), get("/api/config"), get("/api/state")]);
     localStorage.setItem("code", code);
+    heardAt = Date.now();
+    version = state.update.installed;
     render();
     refreshPreview();
+    announceUpdate();
   } catch (error) {
     if (error.status === 401) {
       code = "";
@@ -503,16 +539,28 @@ async function load() {
   }
 }
 
+/** Quand la page s'est rechargée parce que l'appli a changé de version, autant le dire. */
+function announceUpdate() {
+  const before = sessionStorage.getItem("version");
+  sessionStorage.setItem("version", version);
+  if (before && before !== String(version)) toast(`Le cadre est à jour : ${state.update.version}.`);
+}
+
 /** Suit les changements faits sur le cadre, sans redessiner pendant que l'utilisateur remplit un champ. */
-setInterval(async () => {
+async function follow() {
   if (document.hidden || !config || !code) return;
-  const before = JSON.stringify([config.revision, state.screen, state.mode, state.paused, state.problems, state.safeMode]);
+  const summary = () => JSON.stringify([config.revision, state.screen, state.mode, state.paused, state.problems, state.safeMode, state.update]);
+  const before = summary();
   await refreshState();
   if (!code) return;
-  const after = JSON.stringify([config.revision, state.screen, state.mode, state.paused, state.problems, state.safeMode]);
-  const busy = dragging || (page.contains(document.activeElement) && document.activeElement.matches(TYPED));
-  if (before !== after && !busy) render();
+  const typing = dragging || (page.contains(document.activeElement) && document.activeElement.matches(TYPED));
+  if (state.update.installed !== version && !typing) return location.reload(); // la nouvelle version a peut-être une nouvelle page
+  if (before !== summary() && !typing) render();
   refreshPreview();
-}, STATE_EVERY_MS);
+}
+
+(function again() {
+  setTimeout(() => follow().finally(again), state?.update.busy ? BUSY_EVERY_MS : STATE_EVERY_MS);
+})();
 
 load();

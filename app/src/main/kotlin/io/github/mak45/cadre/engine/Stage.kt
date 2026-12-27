@@ -53,9 +53,10 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
     private var started = false
     private var room = 0
 
-    // Ces trois heures suivent SystemClock.elapsedRealtime(), qui ne saute jamais.
+    // Ces heures suivent SystemClock.elapsedRealtime(), qui ne saute jamais.
     private var rotateAt = 0L
     private var touchedAt = 0L
+    private var commandedAt = 0L
 
     /** Fin de l'écran de passage, tant que personne ne s'est manifesté depuis. */
     private var darkSince: Long? = null
@@ -69,6 +70,7 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
     }
     private val onConfig: (Config) -> Unit = { app.main.post(configChanged) }
     private val onData: () -> Unit = ::refresh
+    private val onUpdate: () -> Unit = { panels.onUpdate() }
 
     @Volatile
     var paused = false
@@ -90,6 +92,7 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
         app.store.addListener(onConfig)
         app.photos.addListener(onData)
         app.weather.addListener(onData)
+        app.updater.addListener(onUpdate)
         stayAwake() // allumé avec le bouton du cadre pendant la nuit : on montre quelque chose un moment
     }
 
@@ -100,6 +103,7 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
         app.store.removeListener(onConfig)
         app.photos.removeListener(onData)
         app.weather.removeListener(onData)
+        app.updater.removeListener(onUpdate)
         app.main.removeCallbacks(configChanged)
         app.main.removeCallbacks(refresher)
         panels.close()
@@ -176,6 +180,17 @@ class Stage(private val activity: Activity, private val app: CadreApp) : FrameLa
         touch(SystemClock.elapsedRealtime())
         refresh()
     }
+
+    /** On commande depuis le téléphone : le menu ne doit pas cacher le résultat. */
+    fun onCommand() {
+        commandedAt = SystemClock.elapsedRealtime()
+        panels.close()
+    }
+
+    /** Vrai si l'appli peut redémarrer sans que personne ne s'en aperçoive, ni ici ni sur le téléphone. */
+    val canRestart: Boolean
+        get() = !panels.isOpen &&
+            SleepPolicy(app.store.current, app.zone).canRestart(shownMode, SystemClock.elapsedRealtime() - maxOf(touchedAt, commandedAt))
 
     /** Remonte l'écran en cours pour que son milieu, l'heure par exemple, reste visible au-dessus d'un menu haut de [height]. */
     fun makeRoom(height: Int) {

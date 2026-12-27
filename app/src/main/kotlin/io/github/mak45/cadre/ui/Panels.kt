@@ -16,6 +16,7 @@ import io.github.mak45.cadre.config.Slider
 import io.github.mak45.cadre.engine.Stage
 import io.github.mak45.cadre.engine.type
 import io.github.mak45.cadre.ui.Ui.add
+import io.github.mak45.cadre.update.Releases
 import org.json.JSONObject
 
 /** Le menu et les réglages, par-dessus l'écran en cours. Créés à l'ouverture, jetés à la fermeture. */
@@ -24,6 +25,9 @@ class Panels(context: Context, private val app: CadreApp, private val stage: Sta
     private var sheet: View? = null
     private val memory = MenuMemory(context)
     private val autoClose = Runnable { close() }
+
+    /** Ce que le menu ouvert dit des mises à jour. */
+    private var updateNews: String? = null
 
     val isOpen: Boolean get() = childCount > 0
 
@@ -73,6 +77,20 @@ class Panels(context: Context, private val app: CadreApp, private val stage: Sta
         if (isOpen) settings?.rebuild() ?: openMenu()
     }
 
+    /** Une mise à jour avance. On ne redessine que si ça se voit : le doigt tient peut-être un curseur. */
+    fun onUpdate() {
+        val panel = settings
+        if (panel != null) panel.onUpdate() else if (isOpen && updateNews != newsOfUpdate()) openMenu()
+    }
+
+    /** Null si le cadre est à jour, ou s'il s'occupera de tout. */
+    private fun newsOfUpdate(): String? {
+        val state = app.updater.state
+        val release = state.waiting ?: return null
+        if (app.updater.installsAlone && !state.isBusy) return null
+        return state.status(app.zone).ifEmpty { "Nouvelle ${Releases.name(release.code, app.zone, System.currentTimeMillis())}" }
+    }
+
     /** Sans activité, le cadre redevient un cadre. */
     private fun restartTimer() {
         app.main.removeCallbacks(autoClose)
@@ -95,6 +113,14 @@ class Panels(context: Context, private val app: CadreApp, private val stage: Sta
             sheet.add(Ui.text(context, "Mode sans échec : l'affichage a planté plusieurs fois de suite.", 18f, Ui.WARNING), gap = 12)
             val resume = Ui.button(context, "Reprendre l'affichage normal", primary = true) { close(); app.leaveSafeMode() }
             sheet.add(Ui.row(context).add(resume), gap = 16)
+        }
+        updateNews = newsOfUpdate()?.also { news ->
+            val line = Ui.row(context).add(Ui.text(context, news, 18f), gap = 12, weight = 1f)
+            if (!app.updater.state.isBusy) {
+                line.add(Ui.button(context, "Détails") { openSettings("update") }, gap = 8)
+                    .add(Ui.button(context, "Installer", primary = true) { app.updater.install() })
+            }
+            sheet.add(line, gap = 16)
         }
         sheet.add(modes(config), gap = 16)
         val screen = config.screen(config.pinned.ifEmpty { stage.shownScreen })

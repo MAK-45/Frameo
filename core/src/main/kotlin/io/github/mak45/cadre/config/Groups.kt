@@ -86,6 +86,17 @@ val GROUPS: List<Group> = listOf(
             Pin("pin", "Code", help = "De 4 à 8 chiffres."),
         ),
     ),
+    Group(
+        "update", "Mises à jour",
+        listOf(
+            Choice(
+                "mode", "Nouvelles versions",
+                listOf(Option("auto", "Les installer"), Option("ask", "Me prévenir"), Option("off", "Ne pas chercher")),
+                default = "auto",
+                help = "Le cadre les cherche sur GitHub, où le projet est publié.",
+            ),
+        ),
+    ),
 )
 
 /** Réglages au tout premier démarrage : photos, horloge et météo défilent. */

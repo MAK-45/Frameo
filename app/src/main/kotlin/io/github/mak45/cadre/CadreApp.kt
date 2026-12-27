@@ -15,6 +15,7 @@ import io.github.mak45.cadre.shape.FrameGovernor
 import io.github.mak45.cadre.system.CrashLog
 import io.github.mak45.cadre.system.StartGuard
 import io.github.mak45.cadre.trains.TrainRepository
+import io.github.mak45.cadre.update.Updater
 import io.github.mak45.cadre.weather.WeatherRepository
 import java.io.File
 import java.util.TimeZone
@@ -40,6 +41,8 @@ class CadreApp : Application() {
         private set
     lateinit var remote: RemoteService
         private set
+    lateinit var updater: Updater
+        private set
 
     /** Ce qu'un écran veut retrouver quand il revient dans le défilement (position dans les photos…). */
     val memory = HashMap<String, Any>()
@@ -61,7 +64,7 @@ class CadreApp : Application() {
         var guarded = false
         CrashLog.install(this) { guarded && !safeMode }
         val guard = StartGuard(File(filesDir, "demarrages"))
-        safeMode = guard.registerStart(System.currentTimeMillis())
+        safeMode = guard.registerStart(System.currentTimeMillis(), packageManager.getPackageInfo(packageName, 0).lastUpdateTime)
         guarded = true
         main.postDelayed(guard::clear, StartGuard.WINDOW_MS)
         if (safeMode) main.postDelayed(::leaveSafeMode, SAFE_MODE_RETRY_MS)
@@ -71,6 +74,7 @@ class CadreApp : Application() {
         weather = WeatherRepository(this).also { it.start() }
         trains = TrainRepository(this)
         remote = RemoteService(this).also { it.start() }
+        updater = Updater(this).also { it.start() }
     }
 
     fun leaveSafeMode() {

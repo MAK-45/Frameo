@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- HTTP simple autorisé : les pages et flux du réseau local n'ont en général pas de certificat. -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
+    <base-config cleartextTrafficPermitted="true">
+        <!-- Un vieil Android ne connaît pas les autorités de certification créées depuis, dont celles de GitHub. -->
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/autorites" />
+        </trust-anchors>
+    </base-config>
 </network-security-config>
