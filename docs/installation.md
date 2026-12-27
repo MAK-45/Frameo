@@ -25,11 +25,10 @@ choisis dans l'iPhone Réglages → Appareil photo → Formats → « Le plus co
 
 ADB est l'outil officiel d'Android pour commander un appareil depuis un PC. Frameo l'autorise dans ses réglages.
 
-1. Sur le cadre, dans l'appli Frameo : Réglages → À propos → **Programme bêta**. Active-le.
+1. Sur le cadre, dans l'appli Frameo : Paramètres → À propos → **Programme bêta**. Active-le.
 2. Une ligne **Accès ADB** apparaît. Active-la.
 
-Les noms exacts peuvent varier un peu selon la version. Branche ensuite le cadre au PC avec le câble USB, en gardant son
-alimentation branchée.
+Branche ensuite le cadre au PC avec le câble USB, en gardant son alimentation branchée.
 
 ## 3. Installer ADB sur le PC
 
@@ -97,7 +96,7 @@ La première fois, Android peut afficher un message sur l'« affichage en plein 
 - **Choisis ton horloge** dans la rangée d'images du menu. Le résultat apparaît aussitôt derrière.
 - **Glisse à gauche ou à droite** : photo suivante ou précédente. Sur une horloge choisie dans le menu, c'est le cadran qui
   change.
-- **Réglages** : ordonne ou supprime des écrans, choisis ta ville pour la météo, l'heure de la nuit…
+- **Réglages** : ordonne ou supprime des écrans, choisis ta ville pour la météo, l'heure à laquelle l'écran s'éteint…
 
 Le menu se referme tout seul après 20 secondes, ou si tu touches l'image au-dessus.
 
@@ -129,6 +128,28 @@ Frameo est désactivée, pas supprimée. **Le Wi-Fi qu'elle avait enregistré pe
 passe sous la main. Si c'est le cas, la commande ouvre les réglages Wi-Fi sur le cadre. Attends qu'elle soit terminée
 avant de débrancher quoi que ce soit.
 
+## Choisir quand l'écran est allumé
+
+Dans Réglages → **Allumage**, sur le cadre ou sur le téléphone :
+
+| Réglage | Au départ | |
+|---|---|---|
+| Si personne n'y touche | Reste allumé | Ou s'éteint après 30 minutes, 1, 2 ou 4 heures |
+| S'éteint à heures fixes | Non | De 23 h à 7 h, par exemple. Le week-end peut avoir ses propres heures |
+| Pendant ces heures | Écran noir | Ou une horloge discrète, ou l'écran coupé |
+
+**Écran noir : un doigt suffit à le rallumer.** Pendant les heures fixes, il reste alors allumé 2 minutes. Dans une pièce
+sombre, un écran noir peut garder une très légère lueur.
+
+**Écran coupé** : plus aucune lumière, mais certains cadres ne réagissent alors plus au doigt. Essaie le tien en plein jour,
+le téléphone sous la main : sa page a un bouton « Rallumer ». L'écran revient de toute façon à l'heure prévue.
+
+## Retrouver les réglages de la tablette
+
+Touche l'écran, puis Réglages → **Tablette** : les réglages d'Android, le Wi-Fi, et Frameo tant que tu ne l'as pas remplacée
+(étape 7). Un bouton « ← Retour au cadre » reste affiché en bas. Si tu l'oublies, le cadre revient tout seul après 10 minutes
+sans contact, sauf depuis Frameo.
+
 ## Afficher tes prochains trains
 
 L'écran « Trains » donne en temps réel les prochains départs de la ligne J entre deux gares, et dit pour chacun s'il est
@@ -141,6 +162,11 @@ direct. Les horaires viennent d'Île-de-France Mobilités, qui demande une clé 
 
 Au départ, le trajet est Argenteuil → Paris Saint-Lazare. Toutes les gares de la ligne J sont proposées dans les réglages.
 Pour le retour, ajoute un second écran « Trains » avec les gares inversées, et donne-lui un nom : inutile d'y recoller la clé.
+
+**Au moment de partir**, touche l'écran, puis « Trains ». Les horaires restent 20 minutes, mis à jour chaque minute, puis
+l'écran devient noir. En rentrant, pose un doigt dessus : les photos reviennent. Si les écrans défilaient, ils reprennent,
+photos en premier. La durée et l'écran du retour se règlent dans l'écran Trains (« Reste à l'écran » et « Au réveil »), et
+toucher l'écran relance les 20 minutes. Les trains ne défilent pas avec le reste, sauf si tu coches « Dans le défilement ».
 
 - **Direct** : aucun arrêt entre tes deux gares. Sinon, les arrêts sont écrits sous le trajet.
 - **Les minutes** sont arrondies vers le bas : mieux vaut attendre un peu que rater le train. L'heure est celle des gares,
@@ -180,6 +206,7 @@ neuf : rien n'a été modifié dans son système.
 | Le téléphone ne trouve pas le cadre | Même Wi-Fi ? Le réseau « invité » d'une box isole souvent les appareils |
 | Une horloge 3D saccade ou devient floue | Le cadre ne suit pas. Laisse « Mouvement » sur « Chaque minute » et les secondes éteintes, ou prends un cadran à plat. Réglages → Infos donne les images par seconde |
 | Une horloge 3D est remplacée par une horloge toute simple | Le cadre n'a pas réussi à la dessiner. `node tools/cadre.mjs journal` dit pourquoi |
-| Je suis coincé dans les réglages d'Android | Touche « ← Retour au cadre » en bas de l'écran |
+| Je suis coincé dans les réglages d'Android | Touche « ← Retour au cadre » en bas de l'écran, ou attends 10 minutes sans rien toucher |
+| L'écran est noir | Pose un doigt dessus. S'il ne réagit pas, « Rallumer » sur la page du téléphone. Puis regarde Réglages → Allumage |
 | L'appli n'affiche plus qu'une horloge | Elle a planté plusieurs fois de suite et s'est mise en sécurité. Le menu propose de reprendre, et Infos montre l'erreur |
 | Comprendre une erreur | `node tools/cadre.mjs journal`, ou l'onglet Infos sur le téléphone |

@@ -57,7 +57,14 @@ processeur vidéo du cadre décoderait seul, serait l'étape suivante si 15 imag
 **Les trains, en une demande pour toute la ligne.** Île-de-France Mobilités a aussi un service par gare, mais il ne dit pas
 où les trains s'arrêtent ensuite : impossible d'y voir lesquels sont directs. Celui de la ligne entière le dit, en 400 Ko
 réduits à 40 sur le réseau. Contrairement à la météo, rien n'est demandé tant que l'écran n'est pas affiché : la clé n'a
-droit qu'à 1 000 demandes par jour. L'aller et le retour se servent de la même réponse.
+droit qu'à 1 000 demandes par jour. L'aller et le retour se servent de la même réponse. Et comme l'écran n'est que de passage
+(`Screen.PASSING`), le cadre peut demander chaque minute sans craindre de manquer de demandes le soir.
+
+**Un écran noir plutôt que coupé.** Une appli ordinaire ne peut pas éteindre l'écran, seulement cesser de le garder allumé.
+Android le coupe alors une minute plus tard, et rien ne dit que ce cadre se réveille ensuite au doigt : l'aide de Frameo parle
+d'un bouton, et d'un double appui sur certains modèles seulement. L'appli garde donc l'écran sous tension, tout noir, au
+minimum de lumière, sans scène en mémoire ni minuteur à court terme. Couper pour de bon reste un choix (« Écran coupé »).
+`SleepPolicy` en décide à partir des heures fixes et du temps écoulé depuis le dernier contact.
 
 **`targetSdk 28`.** À partir de 29, Android interdit de lire librement la carte SD. L'appli ne passe pas par le Play Store :
 rien n'oblige à monter plus haut.

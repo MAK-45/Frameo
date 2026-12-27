@@ -23,7 +23,9 @@ node tools/emulateur.mjs arreter
 - **Télécommande** : `adb forward tcp:18081 tcp:8080`, puis `http://127.0.0.1:18081`. Le code est dans le menu « Téléphone ».
 - **Flux ou page web d'ici** : depuis l'émulateur, cet ordinateur s'appelle `10.0.2.2`.
 - **Plantage** : `adb logcat -b crash -d`.
-- **Nuit** : règle un début et une fin à quelques minutes, puis surveille `adb shell dumpsys power | grep "Display Power"`.
+- **Extinction** : règle des heures fixes à quelques minutes, ou les trains sur « 5 min », puis surveille
+  `adb shell dumpsys power | grep -E "Display Power|BrightnessOverrideFromWindow"`. Écran noir : `ON` et 0. Écran coupé : `OFF`
+  une minute après, et `input tap` ne le rallume pas, `input keyevent KEYCODE_WAKEUP` si.
 - **Redémarrage** : `adb reboot`. L'appli doit revenir seule.
 - Mets un `timeout` devant chaque commande `adb` : elle attend indéfiniment si l'émulateur s'est arrêté.
 

@@ -65,7 +65,7 @@ function checkConnection({ adb }) {
   const devices = adb(["devices"]).split("\n").slice(1).map((line) => line.trim().split(/\s+/)).filter(([serial]) => serial && !serial.startsWith("*"));
   if (devices.length === 0) {
     throw new Problem(`Aucun cadre détecté. Vérifie dans l'ordre :
-  1. sur le cadre : Réglages → À propos → Programme bêta, active-le, puis active « Accès ADB » ;
+  1. sur le cadre, dans Frameo : Paramètres → À propos → Programme bêta, active-le, puis active « Accès ADB » ;
   2. le câble : beaucoup de câbles USB ne transportent que le courant, essaies-en un autre, côté PC en USB-A ;
   3. sous Windows : installe le pilote « Google USB Driver » (voir docs/installation.md).`);
   }
@@ -127,7 +127,7 @@ async function install(tools, argument) {
 
   shell("appops", "set", APP, "SYSTEM_ALERT_WINDOW", "allow"); // bouton « Retour au cadre »
   shell("dumpsys", "deviceidle", "whitelist", `+${APP}`); // télécommande joignable écran éteint
-  shell("settings", "put", "system", "screen_off_timeout", "60000"); // mode nuit : Android éteint l'écran au bout d'une minute
+  shell("settings", "put", "system", "screen_off_timeout", "60000"); // « Écran coupé » : Android l'éteint au bout d'une minute
   shell("settings", "put", "global", "stay_on_while_plugged_in", "0");
 
   if (api >= 24) shell("cmd", "package", "set-home-activity", HOME);

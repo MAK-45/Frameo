@@ -28,7 +28,7 @@ le flux, la veille ou l'installation, essaie sur un Android 8.1 émulé : skill 
 
 ## Où se trouve quoi
 
-- `core/` : logique pure, sans Android, donc testée sur le PC. Réglages (`config/`), défilement et nuit (`engine/`),
+- `core/` : logique pure, sans Android, donc testée sur le PC. Réglages (`config/`), défilement et allumage (`engine/`),
   serveur de la télécommande (`remote/`), lecture du flux (`stream/`), Open-Meteo (`weather/`), Île-de-France Mobilités
   (`trains/`), formes en relief, ressorts et pictogrammes (`shape/`).
 - `app/` : l'appli. `engine/Stage.kt` décide de ce qui est affiché, `scenes/` contient un fichier par type d'écran,
@@ -65,6 +65,8 @@ minSdk 23, targetSdk 28 volontaire (accès direct à la carte SD). Détails et i
 - Une valeur de réglage invalide est ignorée et l'ancienne reste : `Field.parse` renvoie `null`, sans lever d'erreur.
 - `pm disable-user` n'est écrit sur le disque qu'après 10 s. Redémarrer avant l'annule.
 - Désactiver Frameo peut supprimer le Wi-Fi que Frameo avait enregistré.
+- Écran noir (`BLACK`, sensible au doigt) et écran coupé (`NIGHT_OFF`, qui exige peut-être le bouton du cadre) sont deux choses.
+  L'appli ne coupe l'écran que si on l'a demandé.
 - Si l'écran d'accueil plante, Android oublie son choix et redemande lequel utiliser : `CrashLog` note l'erreur et quitte
   donc l'appli sans le lui signaler.
 - `StreamPlayer` coupe après 30 s sans image. Le serveur de rendu répète donc la dernière toutes les 10 s.

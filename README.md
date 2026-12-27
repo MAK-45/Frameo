@@ -11,9 +11,11 @@ root, ni compte, ni serveur, et l'ordinateur ne sert qu'à l'installation. Tout 
 - **Photos** de la carte SD : dossiers, ordre aléatoire, rotation automatique, fondu, fond flou au lieu de bandes noires.
 - **Météo** sur 6 jours, sans clé ni compte.
 - **Trains** de la ligne J en temps réel : les minutes avant le prochain, « Direct » ou « Non direct », la voie et le retard.
-  Le seul écran qui demande une clé, gratuite : [comment l'obtenir](docs/installation.md#afficher-tes-prochains-trains).
+  Ouvre-les au moment de partir : 20 minutes plus tard, l'écran s'éteint tout seul. C'est le seul écran qui demande une clé,
+  gratuite : [comment l'obtenir](docs/installation.md#afficher-tes-prochains-trains).
 - **Pages web** légères, affichées par le cadre.
-- **Mode nuit** : écran éteint ou horloge discrète, aux heures de ton choix.
+- **Allumage** aux heures de ton choix, avec d'autres heures le week-end, ou tant que quelqu'un y touche. Un doigt rallume
+  l'écran.
 - **Flux distant**, facultatif : les images d'une caméra, ou d'une page trop lourde pour le cadre, calculée par un PC.
 
 Touche l'écran : un menu s'ouvre par-dessus ce qui est affiché, pour passer d'un mode à l'autre. Le téléphone propose la

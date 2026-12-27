@@ -3,16 +3,19 @@
 **Verdict : le projet est possible, sans root.** Frameo prévoit officiellement un accès ADB sur ses cadres, et une appli
 ordinaire peut devenir l'écran d'accueil d'Android.
 
-Rien ici n'a encore été mesuré sur l'appareil réel. La commande `node tools/cadre.mjs identifier` lèvera les doutes en
+L'appli n'a pas encore tourné sur l'appareil réel. La commande `node tools/cadre.mjs identifier` lèvera les derniers doutes en
 quelques secondes : corrige alors ce fichier.
 
 En attendant, l'appli a été essayée sur un Android 8.1 émulé, avec le même écran : photos de la carte SD, retrait de la
-carte, extinction et rallumage de la nuit, redémarrage, menu tactile, horloges 3D, télécommande, flux distant, page web,
-remplacement d'une fausse appli Frameo puis retour en arrière.
+carte, extinction et rallumage à heures fixes, écran noir après les trains et réveil au doigt, redémarrage, menu tactile,
+horloges 3D, télécommande, flux distant, page web, réglages d'Android et retour, remplacement d'une fausse appli Frameo puis
+retour en arrière.
 
 Ce qui n'a encore jamais été vu en vrai (à rayer au fur et à mesure) :
 
-- Sur le cadre : la fluidité, l'extinction de l'écran, le Wi-Fi, et le menu exact de l'accès ADB.
+- Sur le cadre : la fluidité et le Wi-Fi.
+- L'écran noir : la lueur qui reste dans une pièce sombre, au minimum de lumière. Et s'il se rallume au doigt une fois coupé
+  pour de bon : si oui, « Écran coupé » pourrait devenir le réglage d'origine.
 - Les horloges 3D sur une vraie puce graphique. Une fois qu'une d'elles a bougé, Réglages → Infos donne ses images par
   seconde et sa finesse : autour de 30 ou plus, et 100 %, tout va bien.
 - Les prévisions d'Open-Meteo lues en direct. La recherche de ville a marché, mais le service refusait les prévisions à
@@ -23,24 +26,25 @@ Ce qui n'a encore jamais été vu en vrai (à rayer au fur et à mesure) :
   appareil Android. On ne sait pas encore s'il fait pareil chez toi. Si c'est le cas, l'écran le dit : « prend le cadre pour
   un robot ».
 
-## Confirmé par l'étiquette et la boîte
+## Confirmé par l'étiquette, la boîte et la page « À propos » de Frameo
 
 | | |
 |---|---|
-| Modèle | GBZK-1000Y, 10,1 pouces, tactile |
+| Modèle | GBZK-1000Y sur l'étiquette, « AMABOO GBZK-Y1000 » dans Frameo. 10,1 pouces, tactile, posé debout |
 | Alimentation | 5 V, 2 A |
 | Wi-Fi | 2,4 GHz seulement |
 | Sous le pied | RESET, USB, carte micro-SD (marquée « TFCRAD »), alimentation |
-| Appli d'origine | Frameo, manuel V1.01 |
+| Appli d'origine | Frameo 1.33.3, manuel V1.01 |
+| Accès ADB | Paramètres → À propos → Programme bêta, puis Accès ADB. Les deux sont activés |
 
 ## Très probable
 
-Un cadre presque identique, l'AMABOO GBZK-Y1000 du même fabricant (Shenzhen GBZK), a été examiné par d'autres
-utilisateurs. Le tien a sans doute le même intérieur :
+D'autres utilisateurs ont examiné un AMABOO GBZK-Y1000, du fabricant Shenzhen GBZK. C'est le nom que Frameo donne au tien : il a
+sans doute le même intérieur.
 
 | | |
 |---|---|
-| Android | 8.1 (API 27). Ta supposition, « un 8 », est donc la bonne |
+| Android | 8.1 (API 27) |
 | Processeur | Rockchip RK3326, 4 cœurs Cortex-A35 à 1,5 GHz |
 | Puce graphique | Mali-G31, intégrée à ce processeur |
 | Mémoire | 1 Go, dont environ un tiers libre une fois Android démarré |
@@ -75,7 +79,9 @@ D'autres cadres vendus sous la marque Frameo tournent sous Android 6, 10 ou 11. 
 
 - Accès ADB officiel : [How to Enable ADB on Your Frame](https://support.frameo.com/hc/en-us/articles/6126183308434--How-to-Enable-ADB-on-Your-Frame)
   et [How to Join the Beta Program](https://support.frameo.com/hc/en-us/articles/360021700959--How-to-Join-the-Beta-Program), Frameo
-- Cadre jumeau AMABOO, RK3326 et Android 8.1 : [discussion](https://github.com/wesbos/photo-frame-dashboard/pull/136)
+- Réveil d'un cadre en veille, au bouton ou d'un double appui selon les modèles :
+  [How to Adjust Sleep Mode](https://support.frameo.com/hc/en-us/articles/4410607033618--How-to-Adjust-Sleep-Mode), Frameo
+- AMABOO GBZK-Y1000, RK3326 et Android 8.1 : [discussion](https://github.com/wesbos/photo-frame-dashboard/pull/136)
   et [liste d'appareils](https://github.com/wesbos/photo-frame-dashboard/blob/main/docs/devices.md)
 - Caractéristiques commerciales : [test du cadre Luakug](https://cadrephotonumeriquewifi.com/p/luakug-cadre-photo-numerique-wi-fi-connecte/)
 - Autres cadres Frameo transformés : [Immich Kiosk](https://docs.immichkiosk.app/misc/frameo/),

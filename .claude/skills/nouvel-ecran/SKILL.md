@@ -38,11 +38,14 @@ description: Ajoute un type d'écran au cadre (agenda, citation, domotique, comp
    `missing` renvoie une phrase qui dit quoi faire, ou `null` si tout est prêt. Un écran incomplet est sauté dans le
    défilement, et la phrase s'affiche sur le cadre et sur le téléphone.
 
-   Trois possibilités en plus :
+   Quatre possibilités en plus :
    - `plays = true` si l'écran défile de lui-même, comme un diaporama : le menu lui donne alors Pause et Suivant.
    - Un `Choice` dont les `Option` ont une `image` (un fichier de `assets/remote/`) devient une galerie, proposée dans le menu
      du cadre. Glisser du doigt passe d'une option à l'autre.
-   - `.onlyIf("autre", listOf("valeur"))` cache un réglage qui n'a de sens qu'avec certaines valeurs d'un autre.
+   - `.onlyIf("autre", listOf("valeur"))` cache un réglage qui n'a de sens qu'avec certaines valeurs d'un autre, et
+     `.onlyIf("interrupteur")` seulement quand celui-ci est allumé.
+   - `fields = listOf(…) + Screen.PASSING` pour un écran qu'on regarde avant de partir, comme les trains : il reste un moment,
+     puis l'écran devient noir, et un doigt ramène l'affichage habituel. Il ne défile pas de lui-même.
 
 4. **Ajoute-le à `SCREEN_TYPES`** dans `engine/ScreenTypes.kt`. Le menu du cadre et la page du téléphone le proposent alors
    tout seuls.
