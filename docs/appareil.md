@@ -3,17 +3,18 @@
 **Verdict : le projet est possible, sans root.** Frameo prévoit officiellement un accès ADB sur ses cadres, et une appli
 ordinaire peut devenir l'écran d'accueil d'Android.
 
-L'appli n'a pas encore tourné sur l'appareil réel. La commande `node tools/cadre.mjs identifier` lèvera les derniers doutes en
-quelques secondes : corrige alors ce fichier.
+**L'appli tourne sur le cadre.** Des photos du 28 décembre 2026 y montrent le menu et l'écran Trains, à la bonne heure et relié à
+Internet par le Wi-Fi. La commande `node tools/cadre.mjs identifier` lèvera les derniers doutes en quelques secondes : corrige
+alors ce fichier.
 
-En attendant, l'appli a été essayée sur un Android 8.1 émulé, avec le même écran : photos de la carte SD, retrait de la
+Le reste a été essayé sur un Android 8.1 émulé, avec le même écran : photos de la carte SD, retrait de la
 carte, extinction et rallumage à heures fixes, écran noir après les trains et réveil au doigt, redémarrage, menu tactile,
 horloges 3D, télécommande, flux distant, page web, réglages d'Android et retour, mise à jour avec et sans accord, remplacement
 d'une fausse appli Frameo puis retour en arrière.
 
 Ce qui n'a encore jamais été vu en vrai (à rayer au fur et à mesure) :
 
-- Sur le cadre : la fluidité et le Wi-Fi.
+- La fluidité.
 - L'écran noir : la lueur qui reste dans une pièce sombre, au minimum de lumière. Et s'il se rallume au doigt une fois coupé
   pour de bon : si oui, « Écran coupé » pourrait devenir le réglage d'origine.
 - Les horloges 3D sur une vraie puce graphique. Une fois qu'une d'elles a bougé, Réglages → Infos donne ses images par
@@ -23,10 +24,11 @@ Ce qui n'a encore jamais été vu en vrai (à rayer au fur et à mesure) :
 - La télécommande sur un vrai téléphone : elle n'a été essayée que sur des téléphones simulés.
 - Les mises à jour prises sur le vrai GitHub par le cadre : l'émulateur les a reçues d'un faux GitHub, qui renvoie d'une
   adresse à l'autre comme le vrai. Et la commande `automatiser` sur un cadre Frameo, où le fabricant a pu ajouter un compte.
-- Les trains demandés par le cadre lui-même : l'appli n'a été essayée qu'avec une vraie réponse enregistrée. Depuis le cloud,
-  le pare-feu d'Île-de-France Mobilités laisse passer `curl`, mais prend pour un robot une demande qui se présente comme un
-  appareil Android. On ne sait pas encore s'il fait pareil chez toi. Si c'est le cas, l'écran le dit : « prend le cadre pour
-  un robot ».
+- Les horaires des trains. Le 28 décembre, le cadre écrivait « ne répond pas », sans avoir pu envoyer la clé : Île-de-France
+  Mobilités n'accepte que TLS 1.3, qu'Android 8.1 ne parle pas. L'appli passe depuis par le navigateur intégré
+  ([pourquoi](architecture.md#pourquoi-ces-choix)). Elle a ainsi reçu les vrais horaires, mais sur un Android 13 émulé, dont
+  le navigateur (101) est proche de celui du cadre. Depuis le cloud, le pare-feu du service refuse beaucoup de ces demandes.
+  On ne sait pas encore ce qu'il fait chez toi.
 
 ## Confirmé par l'étiquette, la boîte et la page « À propos » de Frameo
 
@@ -51,7 +53,7 @@ sans doute le même intérieur.
 | Puce graphique | Mali-G31, intégrée à ce processeur |
 | Mémoire | 1 Go, dont environ un tiers libre une fois Android démarré |
 | Écran | 1280 × 800 |
-| Navigateur intégré | WebView 106 : assez récent pour des pages modernes, mais lourd pour cette mémoire |
+| Navigateur intégré | WebView 106 : assez récent pour des pages modernes et pour les trains, mais lourd pour cette mémoire |
 | Stockage | 32 Go internes, micro-SD jusqu'à 32 Go |
 
 D'autres cadres vendus sous la marque Frameo tournent sous Android 6, 10 ou 11. L'appli accepte Android 6 et plus.
@@ -63,6 +65,8 @@ D'autres cadres vendus sous la marque Frameo tournent sous Android 6, 10 ou 11. 
 - **Puce graphique** : modeste. Les horloges 3D lui parlent sans navigateur, et seulement quand quelque chose bouge. Si elle
   ne suit pas, l'image perd un peu de finesse plutôt que de saccader. Une page three.js, elle, serait trop lourde : c'est
   le rôle, facultatif, du [rendu distant](rendu-distant.md).
+- **Sites récents** : Android 8.1 ne connaît pas TLS 1.3, la façon la plus récente de chiffrer un échange. Les sites qui
+  n'acceptent rien d'autre passent par le navigateur intégré.
 - **Photos** : le format HEIC des iPhone n'est lu qu'à partir d'Android 9. Sur ce cadre, il faut du JPEG.
 - **Pas de bouton « Accueil »** : l'appli ajoute un bouton « Retour au cadre » par-dessus les réglages d'Android.
 

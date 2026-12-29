@@ -32,6 +32,13 @@ node tools/emulateur.mjs arreter
   `download/v<numéro>/cadre.apk`, sers le tout sur le port 8123, et touche « Chercher maintenant ». Sans
   `node tools/cadre.mjs automatiser`, Android pose une question avant d'installer. L'émulateur garde ensuite cette version, plus
   récente que la vraie : `restaurer --desinstaller` avant de remettre celle du projet.
+- **Trains** : ici, « n'arrive pas à ouvrir une liaison sûre » est normal. Île-de-France Mobilités n'accepte que TLS 1.3, et le
+  navigateur intégré de l'émulateur (61, de 2017) ne le parle pas plus que son Android. Celui du cadre, si. Pour voir des
+  horaires, enregistre une réponse avec `curl`, sers-la sur cet ordinateur, et mets `http://10.0.2.2:<port>/` dans
+  `TrainRepository.url` d'une copie du projet.
+- **Navigateur intégré récent** (101) : celui de l'image `system-images;android-33;default;x86_64`, bien plus lente. Sans
+  accélération, ses pages plantent dès l'ouverture, sauf après
+  `adb shell "echo '_ --js-flags=--no-verify-snapshot-checksum' > /data/local/tmp/webview-command-line"`.
 - Mets un `timeout` devant chaque commande `adb` : elle attend indéfiniment si l'émulateur s'est arrêté.
 
 Ce qu'il ne dit pas : la vitesse (il est bien plus lent que le cadre, surtout en 3D), le Wi-Fi, et les particularités du
