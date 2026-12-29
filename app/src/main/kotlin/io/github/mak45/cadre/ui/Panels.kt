@@ -151,7 +151,7 @@ class Panels(context: Context, private val app: CadreApp, private val stage: Sta
                 pinned -> "Régler"
                 screen.type.missing(app, screen) != null -> "À régler"
                 screen.name != screen.kind.label -> screen.kind.label
-                else -> ""
+                else -> config.distinction(screen)
             }
             shelf.add(
                 Pieces.tile(context, screen.kind.icon, screen.name, hint, pinned) {

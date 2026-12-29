@@ -164,6 +164,46 @@ class ConfigTest {
     }
 
     @Test
+    fun `une mise a jour reunit les trains ajoutes deux fois, sans perdre la cle`() {
+        val file = File(folder.root, "reglages.json")
+        fun saved(first: String, second: String): Config {
+            val screens = """[{"id":"trains-1","type":"trains"$first},{"id":"clock-1","type":"clock"},{"id":"trains-2","type":"trains"$second}]"""
+            file.writeText("""{"version":2,"pinned":"trains-2","before":"clock-1","screens":$screens}""")
+            return store(file).current
+        }
+        val joined = saved("", ""","key":"abc","stay":"0"""")
+        assertEquals("le premier garde sa place", listOf("trains-1", "clock-1"), joined.screens.map { it.id })
+        assertEquals("celui qui avait la clé la lui donne", "abc", joined.screen("trains-1")!!.values.text("key"))
+        assertEquals("sans limite : il était à l'écran, il y reste", "trains-1" to "clock-1", joined.pinned to joined.before)
+
+        val named = saved(""","key":"abc","stay":"45","name":"Aller"""", "")
+        assertEquals(listOf("Aller", "Horloge"), named.screens.map { it.name })
+        assertEquals("ce que le second n'a pas ne lui enlève rien", "abc", named.screen("trains-1")!!.values.text("key"))
+        assertEquals(45 * 60_000L, named.screen("trains-1")!!.stay)
+        assertEquals("après un redémarrage, l'écran d'avant revient", "clock-1", named.pinned)
+
+        assertEquals("le retour n'est pas un doublon", 3, saved("", ""","from":"paris"""").screens.size)
+        assertEquals("deux noms non plus", 3, saved(""","name":"Matin"""", ""","name":"Soir"""").screens.size)
+    }
+
+    @Test
+    fun `deux ecrans de meme nom se distinguent dans les menus`() {
+        val pair = config.merge(json("""{"screens":[{"type":"trains"},{"type":"trains","from":"paris"},{"type":"clock"}]}"""))
+        assertEquals(listOf("Argenteuil", "Paris", ""), pair.screens.map(pair::distinction))
+        val named = pair.merge(pair.change("trains-2", "name", "Retour"))
+        assertEquals("leur nom suffit", listOf("", "", ""), named.screens.map(named::distinction))
+    }
+
+    @Test
+    fun `des horloges identiques, ou des trains ajoutes deux fois expres, restent`() {
+        val file = File(folder.root, "reglages.json")
+        file.writeText("""{"version":2,"screens":[{"type":"clock"},{"type":"photos"},{"type":"clock"},{"type":"trains"}]}""")
+        assertEquals("l'horloge revient entre deux photos", 4, store(file).current.screens.size)
+        store(file).update { it.add("trains") }
+        assertEquals(listOf("trains-1", "trains-2"), store(file).current.screens.takeLast(2).map { it.id })
+    }
+
+    @Test
     fun `seules les adresses http sont acceptees`() {
         val url = Url("url", "Adresse")
         assertEquals("https://exemple.fr/a?b=c", url.parse(" https://exemple.fr/a?b=c "))
@@ -322,6 +362,10 @@ internal val testSchema = Schema(
         ScreenKind("clock", "Horloge", "", emptyList()),
         ScreenKind("weather", "Météo", "", emptyList()),
         ScreenKind("web", "Page web", "", listOf(Url("url", "Adresse"))),
-        ScreenKind("trains", "Trains", "", Screen.PASSING),
+        ScreenKind(
+            "trains", "Trains", "",
+            listOf(Choice("from", "Départ", listOf(Option("argenteuil", "Argenteuil"), Option("paris", "Paris")), "argenteuil"), Text("key", "Clé")) +
+                Screen.PASSING,
+        ),
     ),
 )

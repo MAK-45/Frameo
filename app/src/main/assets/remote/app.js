@@ -225,8 +225,8 @@ function viewNow() {
     h("div", { class: "tiles" },
       tile("rotation", schema.rotationIcon, "Défilement", pinned ? "À tour de rôle" : shown && name(shown), choose(""),
         { "aria-pressed": String(!pinned) }),
-      config.screens.map((screen) => tile(screen.id, typeOf(screen).icon, name(screen), state.problems[screen.id] && "À régler",
-        choose(screen.id), { "aria-pressed": String(screen === pinned) })),
+      config.screens.map((screen) => tile(screen.id, typeOf(screen).icon, name(screen),
+        state.problems[screen.id] ? "À régler" : distinction(screen), choose(screen.id), { "aria-pressed": String(screen === pinned) })),
       // Le premier écran d'un type s'appelle toujours ainsi : une fois ajouté, sa touche garde le même identifiant.
       unused.map((type) => tile(`${type.id}-1`, type.icon, type.label, "Ajouter", () => addScreen(type, true), { class: "unused" }))),
     !asleep && (!pinned || typeOf(pinned).plays) && h("div", { class: "controls" },
@@ -369,9 +369,17 @@ function viewInfo() {
 const typeOf = (screen) => schema.screenTypes.find((type) => type.id === screen.type);
 const name = (screen) => screen.name || typeOf(screen).label;
 const subtitle = (screen) => {
-  const text = !screen.enabled ? "Hors du défilement" : screen.name ? typeOf(screen).label : null;
+  const text = [distinction(screen), !screen.enabled ? "Hors du défilement" : screen.name && typeOf(screen).label].filter(Boolean).join(" · ");
   return text && h("small", {}, text);
 };
+
+/** Ce qui distingue un écran des autres de même nom, comme `Config.distinction` : ce qu'il vaut pour le premier choix où ils diffèrent. */
+function distinction(screen) {
+  const namesakes = config.screens.filter((other) => other.type === screen.type && name(other) === name(screen));
+  const item = typeOf(screen).fields.find(({ kind, key }) => kind === "choice" && namesakes.some((other) => other[key] !== screen[key]));
+  return item?.options.find((option) => option.value === screen[item.key]).label;
+}
+
 const problem = (screen) => (state.problems[screen.id] ? h("small", { class: "warning" }, state.problems[screen.id]) : null);
 
 function edit(id) {
@@ -382,6 +390,9 @@ function edit(id) {
 
 /** Ajoute un écran, puis l'affiche sur le cadre (`show`) ou ouvre ses réglages. */
 async function addScreen(type, show) {
+  // On cherche souvent à régler un écran qu'on a déjà : un second du même type doit être voulu.
+  const twin = config.screens.find((screen) => screen.type === type.id);
+  if (twin && !confirm(`Tu as déjà l'écran « ${name(twin)} ». Un second ne sert que si tu le règles autrement. En ajouter un ?`)) return;
   const taken = new Set(config.screens.map((screen) => screen.id));
   let number = 1;
   while (taken.has(`${type.id}-${number}`)) number++;

@@ -161,7 +161,8 @@ direct. Les horaires viennent d'Île-de-France Mobilités, qui demande une clé 
 3. Sur la page du téléphone, touche « Trains » et colle-le dans « Clé Île-de-France Mobilités ». Les trains apparaissent.
 
 Au départ, le trajet est Argenteuil → Paris Saint-Lazare. Toutes les gares de la ligne J sont proposées dans les réglages.
-Pour le retour, ajoute un second écran « Trains » avec les gares inversées, et donne-lui un nom : inutile d'y recoller la clé.
+Pour le retour, ajoute un second écran « Trains » avec les gares inversées : inutile d'y recoller la clé. Chacun montre alors sa
+gare de départ dans le menu, ou le nom que tu lui donnes.
 
 **Au moment de partir**, touche l'écran, puis « Trains ». Les horaires restent 20 minutes, mis à jour chaque minute, puis
 l'écran devient noir. En rentrant, pose un doigt dessus : les photos reviennent. Si les écrans défilaient, ils reprennent,

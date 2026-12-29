@@ -1,6 +1,8 @@
 package io.github.mak45.cadre
 
 import android.Manifest
+import android.app.AlertDialog
+import android.content.DialogInterface
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.graphics.Bitmap
@@ -39,6 +41,7 @@ import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
+import org.robolectric.shadows.ShadowAlertDialog
 import org.robolectric.shadows.ShadowProcess
 import org.robolectric.shadows.ShadowSettings
 import org.robolectric.shadows.ShadowWindowManagerImpl
@@ -180,6 +183,43 @@ class AppTest : FrameTest() {
         assertEquals("", app.store.current.pinned)
         press("Défilement, Régler")
         assertNotNull("un second appui ouvre les réglages", find(stage.panels) { it is TextView && it.text == "Ajouter un écran" })
+    }
+
+    @Test
+    fun `un second ecran du meme type ne s'ajoute que si on le veut vraiment`() {
+        app.store.update { it.add("trains") }
+        open()
+        fun choose(type: String): AlertDialog {
+            stage.panels.openSettings("screens")
+            press("Ajouter un écran")
+            shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(SCREEN_TYPES.indexOfFirst { it.id == type })
+            settle(500)
+            return ShadowAlertDialog.getLatestAlertDialog()
+        }
+        fun trains() = app.store.current.screens.map { it.id }.filter { it.startsWith("trains") }
+
+        choose("trains").getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        settle(500)
+        assertEquals("il y en avait déjà un", listOf("trains-1"), trains())
+        assertNotNull("on arrive sur ses réglages", find(stage.panels) { it is TextView && it.text == "Clé Île-de-France Mobilités" })
+
+        choose("trains").getButton(DialogInterface.BUTTON_NEGATIVE).performClick()
+        settle(500)
+        assertEquals(listOf("trains-1", "trains-2"), trains())
+        app.store.update { it.change("trains-2", "from", "58566") }
+        app.store.update { it.change("trains-2", "to", "47875") }
+        app.store.update { it.change("trains-1", "key", "CleDeTest123").put("pinned", "clock-1") }
+        stage.panels.openSettings("screens")
+        settle(500)
+        Captures.save("reglages-deux-trains") { stage.draw(it) }
+        stage.panels.openMenu()
+        settle(500)
+        Captures.save("menu-deux-trains") { stage.draw(it) }
+        for (station in listOf("Argenteuil", "Paris Saint-Lazare")) assertNotNull("leur gare de départ les distingue", labelled("Trains, $station"))
+
+        choose("web")
+        settle(500)
+        assertEquals("une première page web s'ajoute sans question", "web-1", app.store.current.screens.last().id)
     }
 
     @Test

@@ -13,6 +13,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import io.github.mak45.cadre.CadreApp
 import io.github.mak45.cadre.config.Screen
+import io.github.mak45.cadre.config.ScreenKind
 import io.github.mak45.cadre.engine.type
 import io.github.mak45.cadre.system.CrashLog
 import io.github.mak45.cadre.system.DeviceInfo
@@ -152,30 +153,24 @@ class SettingsPanel(
     private fun buildScreens(content: LinearLayout) {
         content.add(Ui.title(context, "Écrans"), gap = 6)
         content.add(Ui.text(context, "Ils défilent dans cet ordre. Touche un écran pour le régler.", 16f, Ui.FAINT), gap = 16)
-        val screens = app.store.current.screens
+        val config = app.store.current
+        val screens = config.screens
         screens.forEachIndexed { i, screen ->
             val problem = screen.type.missing(app, screen)
-            val detail = problem ?: when {
-                !screen.enabled -> "Hors du défilement"
-                screen.name != screen.kind.label -> screen.kind.label
-                else -> null
-            }
-            val row = entry(screen.name, detail, if (problem != null) Ui.WARNING else Ui.FAINT) {
-                editing = screen.id
-                scroll.scrollTo(0, 0)
-                rebuild()
-            }
+            val place = if (!screen.enabled) "Hors du défilement" else if (screen.name != screen.kind.label) screen.kind.label else ""
+            val detail = problem ?: listOf(config.distinction(screen), place).filter { it.isNotEmpty() }.joinToString("  ·  ")
+            val row = entry(screen.name, detail, if (problem != null) Ui.WARNING else Ui.FAINT) { edit(screen.id) }
             if (i > 0) row.add(Ui.symbol(context, "↑", "Monter") { move(i, i - 1) })
             if (i < screens.lastIndex) row.add(Ui.symbol(context, "↓", "Descendre") { move(i, i + 1) })
             content.add(row, gap = 8)
         }
-        content.add(leftAligned(Ui.button(context, "Ajouter un écran", primary = true) { addScreen() }).apply { setPadding(0, dp(8), 0, 0) })
+        content.add(leftAligned(Ui.button(context, "Ajouter un écran", primary = true) { chooseNewScreen() }).apply { setPadding(0, dp(8), 0, 0) })
     }
 
     /** Ligne à toucher : un nom et, dessous, ce qu'il y a à savoir. */
-    private fun entry(name: String, detail: String?, color: Int = Ui.FAINT, open: () -> Unit): LinearLayout {
+    private fun entry(name: String, detail: String, color: Int = Ui.FAINT, open: () -> Unit): LinearLayout {
         val names = Ui.column(context).add(Ui.text(context, name, 20f))
-        detail?.let { names.add(Ui.text(context, it, 15f, color)) }
+        if (detail.isNotEmpty()) names.add(Ui.text(context, detail, 15f, color))
         return Ui.row(context).apply {
             setPadding(dp(20), dp(12), dp(12), dp(12))
             background = Ui.pressable(Ui.CARD, dp(14).toFloat())
@@ -267,15 +262,35 @@ class SettingsPanel(
         ReturnButton.open(context, Intent(action), returnAfter = AWAY_MS)
     }
 
-    private fun addScreen() {
+    private fun chooseNewScreen() {
         val kinds = app.schema.kinds
         form.pick("Quel écran ajouter ?", kinds.map { "${it.label} — ${it.about}" }, -1) { choice ->
-            val before = app.store.current.screens.map { it.id }.toSet()
-            val screens = screensJson().put(JSONObject().put("type", kinds[choice].id))
-            editing = app.store.update(JSONObject().put("screens", screens)).screens.firstOrNull { it.id !in before }?.id
-            scroll.scrollTo(0, 0)
-            rebuild()
+            val kind = kinds[choice]
+            val twin = app.store.current.screens.firstOrNull { it.kind.id == kind.id }
+            if (twin == null) addScreen(kind) else confirmSecond(kind, twin)
         }
+    }
+
+    /** On cherche souvent à régler un écran qu'on a déjà : un second du même type doit être voulu. */
+    private fun confirmSecond(kind: ScreenKind, twin: Screen) {
+        AlertDialog.Builder(context).setTitle("Tu as déjà l'écran « ${twin.name} »")
+            .setMessage("Un second ne sert que si tu le règles autrement.")
+            .setNegativeButton("En ajouter un autre") { _, _ -> addScreen(kind) }
+            .setPositiveButton("Régler celui que j'ai") { _, _ -> edit(twin.id) }
+            .show()
+    }
+
+    private fun addScreen(kind: ScreenKind) {
+        val before = app.store.current.screens.map { it.id }.toSet()
+        val screens = screensJson().put(JSONObject().put("type", kind.id))
+        edit(app.store.update(JSONObject().put("screens", screens)).screens.firstOrNull { it.id !in before }?.id)
+    }
+
+    /** Ouvre les réglages d'un écran, ou la liste si [id] est null. */
+    private fun edit(id: String?) {
+        editing = id
+        scroll.scrollTo(0, 0)
+        rebuild()
     }
 
     private fun confirmDelete(screen: Screen) {
