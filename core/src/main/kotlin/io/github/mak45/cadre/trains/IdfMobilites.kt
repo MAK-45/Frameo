@@ -21,7 +21,9 @@ enum class Trouble(val message: String, /** Vrai si redemander aussitôt n'y cha
     SERVICE("Île-de-France Mobilités ne répond pas.", false),
     KEY("Île-de-France Mobilités refuse ta clé. Vérifie-la dans les réglages de l'écran.", true),
     QUOTA("Ta clé a déjà servi à toutes les demandes permises aujourd'hui.", true),
-    ROBOT("Île-de-France Mobilités prend le cadre pour un robot et refuse de répondre. Ta clé n'y est pour rien.", true),
+
+    /** Leur pare-feu change d'avis d'une minute à l'autre : redemander en vaut la peine. */
+    ROBOT("Île-de-France Mobilités prend le cadre pour un robot et refuse de répondre. Ta clé n'y est pour rien.", false),
 }
 
 /** Horaires en temps réel d'Île-de-France Mobilités (plateforme PRIM), gratuits avec une clé personnelle. */

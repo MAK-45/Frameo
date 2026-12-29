@@ -217,6 +217,19 @@ class TrainsScreenTest : FrameTest() {
     }
 
     @Test
+    fun `un refus passager du pare-feu ne se voit pas a l'ecran`() {
+        show()
+        val before = app.trains.timetable
+        answer = { Response(403, "text/html", "<html>".toByteArray(), mapOf("CF-RAY" to "a7-CDG")) }
+        settle(61_000)
+        assertEquals(Trouble.ROBOT to "Erreur 403, référence a7-CDG", app.trains.trouble to app.trains.detail)
+        assertEquals("les derniers horaires restent", before, app.trains.timetable)
+        answer = ::timetable
+        settle(15_000)
+        assertNull("redemandés tout de suite, ils reviennent", app.trains.trouble)
+    }
+
+    @Test
     fun `si Android est trop vieux pour le site, le navigateur integre prend le relais tant que l'ecran est la`() {
         val browser = replaceBrowser { httpGet("http://127.0.0.1:${server.port}/", it, 1_000_000) }
         show()

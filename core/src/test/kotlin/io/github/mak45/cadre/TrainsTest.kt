@@ -236,9 +236,10 @@ class TrainsTest {
         assertTrue("au démarrage, le Wi-Fi arrive en quelques secondes : ${waits.first()}", waits.first() <= 10_000)
         assertEquals(waits.sorted(), waits)
         assertEquals(5 * MINUTE, waits.last())
-        for (refusal in listOf(Trouble.KEY, Trouble.QUOTA, Trouble.ROBOT)) {
+        for (refusal in listOf(Trouble.KEY, Trouble.QUOTA)) {
             assertTrue("$refusal", Pace.afterFailure(refusal, failures = 1) >= 10 * MINUTE)
         }
+        assertEquals("le pare-feu, lui, change parfois d'avis", waits, (1..8).map { Pace.afterFailure(Trouble.ROBOT, failures = it) })
     }
 
     @Test
