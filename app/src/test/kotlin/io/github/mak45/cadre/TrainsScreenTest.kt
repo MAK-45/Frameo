@@ -4,6 +4,9 @@ import android.os.Looper
 import android.os.SystemClock
 import android.widget.TextView
 import io.github.mak45.cadre.engine.ScreenMode
+import io.github.mak45.cadre.net.Browser
+import io.github.mak45.cadre.net.Reply
+import io.github.mak45.cadre.net.httpGet
 import io.github.mak45.cadre.remote.HttpServer
 import io.github.mak45.cadre.remote.Response
 import io.github.mak45.cadre.trains.Trouble
@@ -20,6 +23,7 @@ import org.junit.Test
 import org.robolectric.Shadows.shadowOf
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
+import javax.net.ssl.SSLException
 
 /** L'écran Trains dans l'appli entière, face à un faux Île-de-France Mobilités. Rien ne va sur Internet. */
 class TrainsScreenTest : FrameTest() {
@@ -213,6 +217,46 @@ class TrainsScreenTest : FrameTest() {
     }
 
     @Test
+    fun `si Android est trop vieux pour le site, le navigateur integre prend le relais tant que l'ecran est la`() {
+        val browser = replaceBrowser { httpGet("http://127.0.0.1:${server.port}/", it, 1_000_000) }
+        show()
+        assertNull(app.trains.trouble)
+        assertEquals(listOf("PAPE", "PUCA"), app.trains.timetable!!.upcoming(app.trains.now).map { it.mission })
+        settle(2 * 60_000 + 30_000)
+        assertEquals("une fois par minute", listOf(KEY, KEY, KEY), keys)
+        assertTrue("il ressert d'une minute à l'autre", browser.isRunning)
+
+        pin("clock-1")
+        assertFalse("sa mémoire est rendue", browser.isRunning)
+        settle(5 * 60_000)
+        assertEquals("et plus rien n'est demandé", 3, keys.size)
+        pin("trains-1")
+        assertEquals(4, keys.size)
+    }
+
+    @Test
+    fun `une demande abandonnee par le navigateur integre n'est pas une panne`() {
+        val replies = mutableListOf<() -> Reply?>({ null }, { httpGet("http://127.0.0.1:${server.port}/", emptyMap(), 1_000_000) })
+        replaceBrowser { replies.removeAt(0)() }
+        show()
+        assertNull(app.trains.trouble)
+        assertNotNull(app.trains.timetable)
+    }
+
+    @Test
+    fun `une liaison qui n'est pas sure est refusee, et l'ecran dit pourquoi`() {
+        val browser = replaceBrowser { throw SSLException("net::ERR_SSL_VERSION_OR_CIPHER_MISMATCH") }
+        show()
+        assertEquals(Trouble.SECURITY to "SSLException : net::ERR_SSL_VERSION_OR_CIPHER_MISMATCH", app.trains.trouble to app.trains.detail)
+        assertEquals("la clé n'est pas partie", 0, keys.size)
+        Captures.save("trains-liaison-refusee") { stage.draw(it) }
+        app.trains.url = "http://127.0.0.1:${server.port}/"
+        browser.close()
+        settle(20_000)
+        assertNull("il réessaie de lui-même", app.trains.trouble)
+    }
+
+    @Test
     fun `le compte a rebours suit l'heure des gares, meme si celle du cadre est fausse`() {
         frameLateBy = 3 * 60_000
         show()
@@ -222,6 +266,18 @@ class TrainsScreenTest : FrameTest() {
         settle(2 * 60_000)
         assertEquals("14:49", parisTime(app.trains.now))
         assertEquals(2, left())
+    }
+
+    /** Un site avec lequel Android n'arrive pas à s'entendre, et un navigateur intégré qui répond [answer] aux en-têtes reçus. */
+    private fun replaceBrowser(answer: (Map<String, String>) -> Reply?): Browser {
+        app.trains.url = "https://127.0.0.1:${server.port}/" // ce serveur ne sait pas chiffrer
+        app.trains.browser = object : Browser(app, app.main) {
+            override fun get(url: String, headers: Map<String, String>, limit: Int): Reply? {
+                isRunning = true
+                return answer(headers)
+            }
+        }
+        return app.trains.browser
     }
 
     /** Ouvre l'appli avec une horloge et un écran Trains. [end] complète ses réglages, et la liste des écrans. */

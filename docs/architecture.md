@@ -62,6 +62,19 @@ réduits à 40 sur le réseau. Contrairement à la météo, rien n'est demandé 
 droit qu'à 1 000 demandes par jour. L'aller et le retour se servent de la même réponse. Et comme l'écran n'est que de passage
 (`Screen.PASSING`), le cadre peut demander chaque minute sans craindre de manquer de demandes le soir.
 
+**Les trains par le navigateur intégré, quand Android est trop vieux.** Île-de-France Mobilités n'accepte que TLS 1.3, la façon
+la plus récente de chiffrer un échange, et Android ne la parle qu'à partir de sa version 10. Le navigateur intégré, lui, a son
+propre chiffrement. L'appli s'adresse d'abord à Android puis, si les deux ne s'entendent pas, à `Browser` : il ouvre l'adresse
+des horaires sans rien afficher, et l'appli lit le texte de la page. Il n'est créé qu'à ce moment-là, et disparaît avec l'écran.
+Une page à nous pourrait aussi faire la demande, mais en deux fois : le navigateur commence par demander au site s'il le permet.
+L'autre solution était d'embarquer une bibliothèque de chiffrement (Conscrypt) : moins de mémoire, mais plusieurs Mo de plus dans
+l'APK, à tenir à jour nous-mêmes.
+
+**Le pare-feu des trains, sans ruser.** Celui d'Île-de-France Mobilités juge chaque demande et en refuse certaines. Depuis le
+cloud, il refuse presque toujours l'appli en son nom, et souvent le navigateur intégré, comme n'importe quel navigateur récent :
+sans doute parce qu'il voit l'adresse d'un centre de données, et non celle d'une maison. L'appli ne se déguise pas, et ne répond
+jamais à sa page de vérification, faite pour une personne. Elle le dit à l'écran, et redemande un peu plus tard.
+
 **Un écran noir plutôt que coupé.** Une appli ordinaire ne peut pas éteindre l'écran, seulement cesser de le garder allumé.
 Android le coupe alors une minute plus tard, et rien ne dit que ce cadre se réveille ensuite au doigt : l'aide de Frameo parle
 d'un bouton, et d'un double appui sur certains modèles seulement. L'appli garde donc l'écran sous tension, tout noir, au
@@ -110,7 +123,8 @@ Mémoire totale de l'appli, mesurée sur un Android 8.1 émulé :
 |---|---|---|
 | Horloges à plat | 15 Mo | Dessinées au trait, aucune image. Redessinées une fois par minute. La météo suit le même principe |
 | Horloges en relief | 12 à 18 Mo | Et environ 15 Mo pour la puce graphique, par le calcul : trois images de la taille de l'écran, et moins de 3 Mo de textures. Tout est rendu en quittant l'écran |
-| Trains | 14 à 18 Mo | La réponse décrit toute la ligne : elle est lue puis oubliée, seuls les trains du trajet sont gardés |
+| Trains | 14 à 22 Mo | La réponse décrit toute la ligne : elle est lue puis oubliée, seuls les trains du trajet sont gardés |
+| Trains, par le navigateur intégré | environ 130 Mo | Avant Android 10 seulement, donc sur ce cadre. Détruit dès qu'on quitte l'écran, mais l'appli garde ensuite une quarantaine de Mo de plus |
 | Photos | 24 Mo | Deux images à la taille de l'écran, réutilisées sans fin. La photo d'origine n'est jamais chargée entière |
 | Flux distant | 22 Mo | Trois tampons compressés et une image, réutilisés. Une image en retard est sautée |
 | Page web | environ 150 Mo | Navigateur compris. Détruite dès qu'on quitte l'écran, mais l'appli garde ensuite une trentaine de Mo de plus. Si Android tue la page faute de mémoire, l'appli survit et le dit |

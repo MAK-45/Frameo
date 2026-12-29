@@ -4,7 +4,10 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.Log
 import io.github.mak45.cadre.CadreApp
+import io.github.mak45.cadre.net.Browser
+import io.github.mak45.cadre.net.Reply
 import io.github.mak45.cadre.net.httpGet
+import io.github.mak45.cadre.net.isAboutIdentity
 import io.github.mak45.cadre.net.isOffline
 import org.json.JSONException
 import org.json.JSONObject
@@ -25,7 +28,9 @@ class TrainRepository(private val app: CadreApp) {
         val receivedAt: Long = 0, val left: Int? = null, val seconds: Int? = null,
     )
 
-    internal var url = IdfMobilites.URL // remplacée par les tests
+    // Remplacés par les tests.
+    internal var url = IdfMobilites.URL
+    internal var browser = Browser(app, app.main)
 
     private val agent = IdfMobilites.agent(app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty(), Build.VERSION.RELEASE)
     private val refresh = Runnable { fetch() }
@@ -75,12 +80,14 @@ class TrainRepository(private val app: CadreApp) {
             nextRequest = 0
         }
         this.listener = listener
+        browser.open()
         schedule()
     }
 
     fun unwatch() {
         listener = null
         app.main.removeCallbacks(refresh)
+        browser.close()
     }
 
     private fun schedule() {
@@ -98,10 +105,11 @@ class TrainRepository(private val app: CadreApp) {
         }
     }
 
-    private fun onAnswer(trips: Set<Trip>, answer: Answer) {
+    /** [answer] : null si l'écran est parti sans l'attendre. */
+    private fun onAnswer(trips: Set<Trip>, answer: Answer?) {
         asking = false
-        val expected = trip in trips // faux si le trajet ou la clé ont changé pendant la demande
-        if (expected) remember(answer)
+        val expected = answer != null && trip in trips // faux si le trajet ou la clé ont changé pendant la demande
+        if (answer != null && expected) remember(answer)
         val listener = listener ?: return
         schedule()
         if (expected) listener()
@@ -122,23 +130,41 @@ class TrainRepository(private val app: CadreApp) {
             (answer.trouble?.let { Pace.afterFailure(it, failures) } ?: Pace.afterAnswer(answer.left, answer.seconds, stay))
     }
 
-    private fun ask(key: String, trips: Set<Trip>): Answer = try {
-        val reply = httpGet(url, mapOf("apikey" to key, "Accept" to "application/json", "User-Agent" to agent), MAX_BYTES)
-        if (reply.status == 200) {
-            val json = JSONObject(reply.body)
-            Answer(
-                null, "", trips.associateWith { IdfMobilites.parse(json, it.from, it.to) }, reply.receivedAt,
-                reply.header("Ratelimit-Remaining")?.toIntOrNull(), reply.header("Ratelimit-Reset")?.toIntOrNull(),
-            )
-        } else {
-            val trouble = IdfMobilites.trouble(reply.status, reply.header("Content-Type"))
-            failed(trouble, IdfMobilites.explain(reply.status, reply.header("CF-RAY")))
+    private fun ask(key: String, trips: Set<Trip>): Answer? = try {
+        request(key)?.let { reply ->
+            if (reply.status == 200) {
+                val json = JSONObject(reply.body)
+                Answer(
+                    null, "", trips.associateWith { IdfMobilites.parse(json, it.from, it.to) }, reply.receivedAt,
+                    reply.header("Ratelimit-Remaining")?.toIntOrNull(), reply.header("Ratelimit-Reset")?.toIntOrNull(),
+                )
+            } else {
+                val trouble = IdfMobilites.trouble(reply.status, reply.header("Content-Type"))
+                failed(trouble, IdfMobilites.explain(reply.status, reply.header("CF-RAY")))
+            }
         }
     } catch (error: JSONException) {
         failed(Trouble.SERVICE, IdfMobilites.explain(error))
     } catch (error: IOException) {
         val trouble = if (error.isOffline) Trouble.OFFLINE else if (error is SSLException) Trouble.SECURITY else Trouble.SERVICE
         failed(trouble, IdfMobilites.explain(error))
+    }
+
+    /**
+     * Demande à Android ou, s'il est trop vieux, au navigateur intégré, qui sert alors jusqu'au départ de l'écran. Île-de-France
+     * Mobilités n'accepte que TLS 1.3, qu'Android ne parle pas avant sa version 10.
+     */
+    private fun request(key: String): Reply? {
+        val headers = mapOf("apikey" to key, "Accept" to "application/json")
+        if (!browser.isRunning) {
+            try {
+                return httpGet(url, headers + ("User-Agent" to agent), MAX_BYTES)
+            } catch (error: SSLException) {
+                if (error.isAboutIdentity) throw error
+                Log.i("Cadre", "Trains : par le navigateur intégré, car Android dit « ${IdfMobilites.explain(error)} »")
+            }
+        }
+        return browser.get(url, headers, MAX_BYTES)
     }
 
     private fun failed(trouble: Trouble, detail: String): Answer {

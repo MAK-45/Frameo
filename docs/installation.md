@@ -180,6 +180,7 @@ photo.
 | Le cadre écrit | |
 |---|---|
 | « ne répond pas » | Leur service est en panne ou trop lent. Le cadre réessaie tout seul, au moins toutes les 5 minutes |
+| « n'arrive pas à ouvrir une liaison sûre » | Le cadre n'envoie alors pas ta clé. Vérifie sa date et son heure (Réglages → Tablette), puis son navigateur intégré (Réglages → Infos) : Île-de-France Mobilités demande la version 70 ou plus. Si tout est bon, c'est l'appli qu'il faut corriger |
 | « refuse ta clé » | Colle-la à nouveau. Si tu en as généré une autre depuis, seule la dernière marche |
 | « déjà servi à toutes les demandes » | 1 000 par jour et par clé. Le cadre en fait une par minute, seulement quand les trains sont à l'écran, et ralentit de lui-même s'il en reste peu : une autre appli se sert sans doute de la même clé |
 | « prend le cadre pour un robot » | Le pare-feu d'Île-de-France Mobilités bloque le cadre, pas ta clé. Écris-leur à contact-prim@iledefrance-mobilites.fr, en recopiant la référence de la ligne grise. Le cadre réessaie toutes les 10 minutes |

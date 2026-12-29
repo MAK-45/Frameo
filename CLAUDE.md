@@ -80,9 +80,11 @@ minSdk 23, targetSdk 28 volontaire (accès direct à la carte SD). Détails et i
 - `StreamPlayer` coupe après 30 s sans image. Le serveur de rendu répète donc la dernière toutes les 10 s.
 - La puce graphique du cadre calcule les couleurs avec une dizaine de bits, celle d'un PC non : un `mediump` trop juste ne se
   voit que sur le cadre. Garde des valeurs proches de 1 dans les programmes de `gl/`.
-- Île-de-France Mobilités : 1 000 demandes par jour et par clé, d'où une seule réponse partagée entre les écrans. Depuis le
-  cloud, son pare-feu répond 403 en `text/html` à la signature d'Android, mais pas à `curl` : c'est `Trouble.ROBOT`, à ne pas
-  contourner en déguisant l'appli. Essaie avec une réponse enregistrée, servie par un petit serveur local.
+- Île-de-France Mobilités : 1 000 demandes par jour et par clé, d'où une seule réponse partagée entre les écrans. Le site n'accepte
+  que TLS 1.3, qu'Android ne parle qu'à partir de sa version 10 : sur le cadre, c'est le navigateur intégré qui demande
+  (`net/Browser.kt`). Depuis le cloud, son pare-feu répond 403 en `text/html` à l'appli, et souvent à un navigateur, mais pas à
+  `curl` : c'est `Trouble.ROBOT`, à ne pas contourner en déguisant l'appli. Essaie avec une réponse enregistrée, servie par un
+  petit serveur local.
 - Un temps cumulé dans un `Float` perd sa précision en quelques jours, et l'horloge tourne des mois : ramène-le à zéro à un
   moment où cela ne se voit pas (`Camera`, `BlocksFace`).
 - La couleur, la taille et les polices des cadrans dépendent de la vraie police Roboto d'Android : juge-les sur une

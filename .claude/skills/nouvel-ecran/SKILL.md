@@ -13,7 +13,8 @@ description: Ajoute un type d'écran au cadre (agenda, citation, domotique, comp
 
 2. **Sépare la logique de l'affichage.** Ce qui calcule, lit du JSON ou choisit va dans `core/`, avec ses tests d'abord.
    Si les données viennent d'Internet, `TrainRepository` est le modèle : rien n'est demandé tant que l'écran n'est pas
-   affiché, et `TrainsScreenTest` le vérifie avec un faux serveur.
+   affiché, et `TrainsScreenTest` le vérifie avec un faux serveur. `httpGet` suffit, sauf pour un site qui n'accepte que TLS 1.3 :
+   `Browser` prend alors le relais.
 
 3. **Crée `app/src/main/kotlin/io/github/mak45/cadre/scenes/<Nom>Scene.kt`** sur ce modèle :
 

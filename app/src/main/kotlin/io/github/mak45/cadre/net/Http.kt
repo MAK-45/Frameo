@@ -9,6 +9,9 @@ import java.net.ConnectException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.UnknownHostException
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 /** Une réponse, bonne ou mauvaise. */
 class Reply(
@@ -21,6 +24,10 @@ class Reply(
 
 /** Vrai si c'est Internet qui manque, et non le site qui répond mal. */
 val IOException.isOffline: Boolean get() = this is UnknownHostException || this is ConnectException
+
+/** Vrai si le site n'a pas prouvé qui il est. Faux si les deux n'ont pas réussi à s'entendre sur une façon de chiffrer. */
+val SSLException.isAboutIdentity: Boolean
+    get() = this is SSLPeerUnverifiedException || generateSequence<Throwable>(this) { it.cause }.any { it is CertificateException }
 
 /** Demande [url] par Android, et lit une réponse d'au plus [limit] octets. */
 fun httpGet(url: String, headers: Map<String, String>, limit: Int): Reply {
