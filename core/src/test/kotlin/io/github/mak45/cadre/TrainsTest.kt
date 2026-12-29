@@ -16,6 +16,16 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.security.cert.CertPath
+import java.security.cert.CertPathValidatorException
+import java.security.cert.CertificateException
+import java.security.cert.CertificateFactory
+import java.security.cert.CertificateNotYetValidException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLProtocolException
 
 /** Les réponses d'exemple reprennent la forme de vraies réponses d'Île-de-France Mobilités, réduites à l'essentiel. */
 class TrainsTest {
@@ -236,8 +246,42 @@ class TrainsTest {
         assertEquals(Trouble.KEY, IdfMobilites.trouble(401, "application/json"))
         assertEquals(Trouble.KEY, IdfMobilites.trouble(403, null))
         assertEquals("page de vérification du pare-feu", Trouble.ROBOT, IdfMobilites.trouble(403, "text/html; charset=UTF-8"))
+        assertEquals("« error code: 1010 »", Trouble.ROBOT, IdfMobilites.trouble(403, "text/plain; charset=UTF-8"))
         assertEquals(Trouble.QUOTA, IdfMobilites.trouble(429, "application/json"))
         assertEquals(Trouble.SERVICE, IdfMobilites.trouble(502, "text/html"))
+    }
+
+    @Test
+    fun `ce qui a empeche la demande tient en une ligne`() {
+        val unknown = CertPathValidatorException("Trust anchor for certification path not found.", null, chain(ISRG_ROOT_X2), -1)
+        val handshake = SSLHandshakeException("java.security.cert.CertPathValidatorException…").apply { initCause(CertificateException(unknown)) }
+        assertEquals("celle qui manque au cadre est nommée", "Autorité inconnue : ISRG Root X2", IdfMobilites.explain(handshake))
+
+        val early = CertificateException("Chain validation failed", CertPathValidatorException("timestamp check failed", CertificateNotYetValidException()))
+        assertTrue("date" in IdfMobilites.explain(SSLHandshakeException("").apply { initCause(early) }))
+        assertEquals("Délai dépassé", IdfMobilites.explain(SocketTimeoutException("failed to connect after 15000ms")))
+        assertEquals("SocketException : Connection reset", IdfMobilites.explain(SocketException("Connection reset")))
+        assertEquals("IOException : null", IdfMobilites.explain(IOException()))
+        assertEquals("Erreur 503", IdfMobilites.explain(503, null))
+        assertEquals("de quoi leur écrire", "Erreur 403, référence 9f1c2b7e-CDG", IdfMobilites.explain(403, "9f1c2b7e-CDG"))
+    }
+
+    @Test
+    fun `le cadre dit son nom, sans rien qui empecherait la demande de partir`() {
+        assertEquals("CadrePhoto/2026.12.28.2100 (Android 8.1.0)", IdfMobilites.agent("2026.12.28.2100", "8.1.0"))
+        assertEquals("un fabricant écrit ce qu'il veut", "CadrePhoto/1 (Android 8.1)", IdfMobilites.agent("1", "8.1\n安卓"))
+    }
+
+    @Test
+    fun `une longue erreur d'Android est reduite a l'essentiel`() {
+        val native = "SSL handshake aborted: ssl=0x7c1f: Failure in SSL library, usually a protocol error\n" +
+            "error:1000042e:SSL routines:OPENSSL_internal:TLSV1_ALERT_PROTOCOL_VERSION (external/boringssl/src/ssl/tls_record.cc:592)"
+        val reason = IdfMobilites.explain(SSLHandshakeException("Handshake failed").apply { initCause(SSLProtocolException(native)) })
+        assertTrue(reason, reason.startsWith("SSLProtocolException : TLSV1_ALERT_PROTOCOL_VERSION"))
+        val page = IdfMobilites.explain(JSONException("Value <html>\n<body>${"x".repeat(5000)}"))
+        assertTrue("une ligne, et pas toute la page", '\n' !in page && page.length < 200)
+        val loop = IOException("a").apply { initCause(IOException("b", this)) }
+        assertTrue("deux erreurs qui se renvoient l'une à l'autre", IdfMobilites.explain(loop).startsWith("IOException"))
     }
 
     @Test
@@ -264,6 +308,10 @@ class TrainsTest {
         assertEquals(listOf("Le", "Stade"), splitName("Le Stade"))
         assertEquals(listOf("Houilles -", "Carrières-sur-Seine"), splitName("Houilles - Carrières-sur-Seine"))
         assertEquals(listOf("Colombes"), splitName("Colombes"))
+    }
+
+    private fun chain(certificate: String): CertPath = CertificateFactory.getInstance("X.509").let {
+        it.generateCertPath(listOf(it.generateCertificate(certificate.byteInputStream())))
     }
 
     private fun train(departs: Long, planned: Long = departs) = Train(
@@ -319,6 +367,22 @@ class TrainsTest {
         const val HOUILLES = "43082"
         const val HERBLAY = "47603"
         val NAMES = IdfMobilites.STATIONS.associate { it.value to it.label }
+
+        /** Une autorité réelle, qui se signe elle-même. */
+        const val ISRG_ROOT_X2 = """-----BEGIN CERTIFICATE-----
+MIICGzCCAaGgAwIBAgIQQdKd0XLq7qeAwSxs6S+HUjAKBggqhkjOPQQDAzBPMQsw
+CQYDVQQGEwJVUzEpMCcGA1UEChMgSW50ZXJuZXQgU2VjdXJpdHkgUmVzZWFyY2gg
+R3JvdXAxFTATBgNVBAMTDElTUkcgUm9vdCBYMjAeFw0yMDA5MDQwMDAwMDBaFw00
+MDA5MTcxNjAwMDBaME8xCzAJBgNVBAYTAlVTMSkwJwYDVQQKEyBJbnRlcm5ldCBT
+ZWN1cml0eSBSZXNlYXJjaCBHcm91cDEVMBMGA1UEAxMMSVNSRyBSb290IFgyMHYw
+EAYHKoZIzj0CAQYFK4EEACIDYgAEzZvVn4CDCuwJSvMWSj5cz3es3mcFDR0HttwW
++1qLFNvicWDEukWVEYmO6gbf9yoWHKS5xcUy4APgHoIYOIvXRdgKam7mAHf7AlF9
+ItgKbppbd9/w+kHsOdx1ymgHDB/qo0IwQDAOBgNVHQ8BAf8EBAMCAQYwDwYDVR0T
+AQH/BAUwAwEB/zAdBgNVHQ4EFgQUfEKWrt5LSDv6kviejM9ti6lyN5UwCgYIKoZI
+zj0EAwMDaAAwZQIwe3lORlCEwkSHRhtFcP9Ymd70/aTSVaYgLXTWNLxBo1BfASdW
+tL4ndQavEi51mI38AjEAi/V3bNTIZargCyzuFJ0nN6T5U6VR5CmD1/iQMVtCnwr1
+/q4AaOeMSQ+2b1tbFfLn
+-----END CERTIFICATE-----"""
 
         /** 14:44:00 à Paris. */
         val NOW = instant("2026-12-26T13:44:00.000Z")

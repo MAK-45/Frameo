@@ -174,11 +174,15 @@ toucher l'écran relance les 20 minutes. Les trains ne défilent pas avec le res
   même si l'horloge du cadre est décalée.
 - **La liste s'arrête à une heure** : au-delà, tous les trains ne sont pas encore annoncés.
 
+Si les horaires manquent, le cadre écrit pourquoi. **La petite ligne grise en dessous est pour qui doit réparer** : prends-la en
+photo.
+
 | Le cadre écrit | |
 |---|---|
+| « ne répond pas » | Leur service est en panne ou trop lent. Le cadre réessaie tout seul, au moins toutes les 5 minutes |
 | « refuse ta clé » | Colle-la à nouveau. Si tu en as généré une autre depuis, seule la dernière marche |
 | « déjà servi à toutes les demandes » | 1 000 par jour et par clé. Le cadre en fait une par minute, seulement quand les trains sont à l'écran, et ralentit de lui-même s'il en reste peu : une autre appli se sert sans doute de la même clé |
-| « prend le cadre pour un robot » | Le pare-feu d'Île-de-France Mobilités bloque le cadre, pas ta clé. Écris-leur à contact-prim@iledefrance-mobilites.fr. Le cadre réessaie toutes les 10 minutes |
+| « prend le cadre pour un robot » | Le pare-feu d'Île-de-France Mobilités bloque le cadre, pas ta clé. Écris-leur à contact-prim@iledefrance-mobilites.fr, en recopiant la référence de la ligne grise. Le cadre réessaie toutes les 10 minutes |
 | « Sans nouvelles depuis… » | Internet ou le service est en panne. Les derniers horaires reçus restent affichés |
 
 ## Mettre à jour

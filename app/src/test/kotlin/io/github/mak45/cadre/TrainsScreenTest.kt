@@ -25,12 +25,14 @@ import java.util.concurrent.CopyOnWriteArrayList
 class TrainsScreenTest : FrameTest() {
     /** Clés reçues par le faux serveur, une par demande. */
     private val keys = CopyOnWriteArrayList<String?>()
+    private val agents = CopyOnWriteArrayList<String?>()
     private var answer: () -> Response = ::timetable
 
     /** Retard de l'horloge du cadre sur celle des gares. */
     private var frameLateBy = 0L
     private val server = HttpServer { request ->
         keys += request.header("apikey")
+        agents += request.header("user-agent")
         answer()
     }
 
@@ -58,6 +60,7 @@ class TrainsScreenTest : FrameTest() {
         settle(2_000)
         assertEquals("trains-1", stage.shownScreen)
         assertEquals(listOf(KEY), keys)
+        assertTrue("le cadre dit son nom, pas celui d'Android : $agents", agents.single()!!.startsWith("CadrePhoto/"))
         val now = app.trains.now
         assertEquals(listOf("PAPE", "PUCA"), app.trains.timetable!!.upcoming(now).map { it.mission })
         Captures.save("trains-appli") { stage.draw(it) }
@@ -173,7 +176,7 @@ class TrainsScreenTest : FrameTest() {
     fun `un refus est explique, et une nouvelle cle est essayee tout de suite`() {
         answer = { Response(401, "application/json", """{"message":"Unauthorized"}""".toByteArray()) }
         show()
-        assertEquals(Trouble.KEY, app.trains.trouble)
+        assertEquals(Trouble.KEY to "Erreur 401", app.trains.trouble to app.trains.detail)
         settle(5 * 60_000)
         assertEquals("insister ne sert à rien", 1, keys.size)
         Captures.save("trains-cle-refusee") { stage.draw(it) }
@@ -195,7 +198,7 @@ class TrainsScreenTest : FrameTest() {
         val before = app.trains.timetable
         answer = { Response(502, "text/html", "<html>".toByteArray()) }
         settle(4 * 60_000)
-        assertEquals(Trouble.SERVICE, app.trains.trouble)
+        assertEquals(Trouble.SERVICE to "Erreur 502", app.trains.trouble to app.trains.detail)
         assertEquals("ils restent à l'écran", before, app.trains.timetable)
         val failures = keys.size
         pin("clock-1")

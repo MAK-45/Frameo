@@ -4,6 +4,11 @@ import io.github.mak45.cadre.config.Option
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.net.SocketTimeoutException
+import java.security.cert.CertPathValidatorException
+import java.security.cert.CertificateExpiredException
+import java.security.cert.CertificateNotYetValidException
+import java.security.cert.X509Certificate
 import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -12,6 +17,7 @@ import java.util.TimeZone
 /** Pourquoi les horaires manquent, en une phrase pour celui qui regarde le cadre. */
 enum class Trouble(val message: String, /** Vrai si redemander aussitôt n'y changerait rien. */ val isRefusal: Boolean) {
     OFFLINE("Pas d'accès à Internet.", false),
+    SECURITY("Le cadre n'arrive pas à ouvrir une liaison sûre avec Île-de-France Mobilités.", false),
     SERVICE("Île-de-France Mobilités ne répond pas.", false),
     KEY("Île-de-France Mobilités refuse ta clé. Vérifie-la dans les réglages de l'écran.", true),
     QUOTA("Ta clé a déjà servi à toutes les demandes permises aujourd'hui.", true),
@@ -52,11 +58,36 @@ object IdfMobilites {
     /** Faux si [key] ne peut pas être une clé : vide, ou avec un accent ou une espace pris en la recopiant. */
     fun isKeyReadable(key: String): Boolean = key.isNotEmpty() && key.all { it in '!'..'~' }
 
-    /** Ce que veut dire une réponse autre que 200. L'API répond en JSON : une page web vient du pare-feu placé devant elle. */
+    /** Le nom de l'appli. Si elle ne le donne pas, Android en envoie un à sa place, que des milliers d'autres ont en commun. */
+    fun agent(version: String, android: String): String = "CadrePhoto/$version (Android $android)".filter { it in ' '..'~' }
+
+    /** Ce que veut dire une réponse autre que 200. L'API répond en JSON : une page ou un texte vient du pare-feu placé devant elle. */
     fun trouble(status: Int, contentType: String?): Trouble = when (status) {
-        401, 403 -> if (contentType?.startsWith("text/html") == true) Trouble.ROBOT else Trouble.KEY
+        401, 403 -> if (contentType?.startsWith("text/") == true) Trouble.ROBOT else Trouble.KEY
         429 -> Trouble.QUOTA
         else -> Trouble.SERVICE
+    }
+
+    /** Une réponse autre que 200, en une ligne. [ray] : la référence que leur pare-feu donne à la demande, pour qui voudrait leur écrire. */
+    fun explain(status: Int, ray: String?): String = "Erreur $status" + if (ray.isNullOrEmpty()) "" else ", référence ${ray.take(MAX_TEXT)}"
+
+    /**
+     * Ce qui a fait échouer une demande, en une ligne écrite sous le message : une photo de l'écran suffit alors pour comprendre.
+     * Une autorité de certification que le cadre ne connaît pas est nommée : c'est celle qu'il faut lui ajouter.
+     */
+    fun explain(error: Throwable): String {
+        val causes = generateSequence(error) { it.cause }.take(MAX_CAUSES).toList()
+        val chain = causes.filterIsInstance<CertPathValidatorException>().firstNotNullOfOrNull { it.certPath }
+        val authority = (chain?.certificates?.lastOrNull() as? X509Certificate)?.issuerX500Principal?.name
+        val reason = when {
+            causes.any { it is CertificateNotYetValidException || it is CertificateExpiredException } ->
+                "Certificat hors de ses dates : celle du cadre est peut-être fausse"
+            authority != null -> "Autorité inconnue : ${authority.substringAfter("CN=").substringBefore(",")}"
+            causes.any { it is SocketTimeoutException } -> "Délai dépassé"
+            // Android noie l'essentiel dans une longue phrase : « …SSL routines:OPENSSL_internal:WRONG_VERSION_NUMBER (external… ».
+            else -> causes.last().let { "${it.javaClass.simpleName} : ${it.message?.substringAfterLast("OPENSSL_internal:")}" }
+        }
+        return reason.map { if (it.isISOControl()) ' ' else it }.joinToString("").take(MAX_REASON)
     }
 
     /**
@@ -120,6 +151,8 @@ object IdfMobilites {
         if (array == null) emptyList() else (0 until array.length()).mapNotNull(array::optJSONObject)
 
     private const val MAX_TEXT = 60
+    private const val MAX_REASON = 160
+    private const val MAX_CAUSES = 8
 
     /** Écrit à la place de la voie tant qu'elle n'est pas décidée, souvent au départ de Paris Saint-Lazare. */
     private const val UNDECIDED = "unknown"

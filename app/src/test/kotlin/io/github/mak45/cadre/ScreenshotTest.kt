@@ -73,9 +73,11 @@ class ScreenshotTest {
     fun `les trains, dans toutes les situations`() {
         val now = Instant.parse("2026-12-26T13:34:00Z").toEpochMilli()
         val stops = SAMPLE_STOPS
-        fun save(name: String, vararg trains: Train, trouble: Trouble? = null, at: Long = now, from: String = "Argenteuil") {
+        fun save(
+            name: String, vararg trains: Train, trouble: Trouble? = null, reason: String = "", at: Long = now, from: String = "Argenteuil",
+        ) {
             val timetable = if (trains.isEmpty() && trouble != null) null else Timetable(now, trains.toList())
-            val view = TrainsView(app, from, "Paris Saint-Lazare").apply { show(timetable, trouble, at) }
+            val view = TrainsView(app, from, "Paris Saint-Lazare").apply { show(timetable, trouble, at, reason) }
             Captures.save("trains-$name-paysage", view)
             Captures.save("trains-$name-portrait", view, 800, 1280)
         }
@@ -96,7 +98,8 @@ class ScreenshotTest {
         save("au-retour-le-soir", *usual, at = now + 300 * 60_000)
         save("supprimes", sampleTrain(now, 4, isCancelled = true), sampleTrain(now, 9, stops, isCancelled = true))
         save("aucun")
-        save("bloque", trouble = Trouble.ROBOT)
+        save("bloque", trouble = Trouble.ROBOT, reason = "Erreur 403, référence 9b52ba2e6d5e9f1c-CDG")
+        save("autorite-inconnue", trouble = Trouble.SECURITY, reason = "Autorité inconnue : Sectigo Public Server Authentication Root R46")
         val far = listOf("Éragny - Neuville", "Conflans-Sainte-Honorine", "Herblay", "La Frette - Montigny", "Cormeilles-en-Parisis") + stops
         save("noms-longs", train(12, far), train(42, far.take(2)), from = "Saint-Ouen-l'Aumône Quartier de l'Église")
     }

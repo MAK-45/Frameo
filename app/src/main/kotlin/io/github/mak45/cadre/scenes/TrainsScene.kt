@@ -8,8 +8,12 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.text.Layout
+import android.text.SpannableStringBuilder
+import android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.view.View
 import io.github.mak45.cadre.CadreApp
 import io.github.mak45.cadre.config.Choice
@@ -80,7 +84,7 @@ class TrainsScene(context: Context, app: CadreApp, screen: Screen) : Scene(conte
     private fun show() {
         val now = app.trains.now
         val timetable = app.trains.timetable
-        view.show(timetable, app.trains.trouble, now)
+        view.show(timetable, app.trains.trouble, now, app.trains.detail)
         app.main.removeCallbacks(tick)
         app.main.postDelayed(tick, (timetable ?: NO_TRAIN).nextChange(now) - now)
     }
@@ -134,6 +138,9 @@ class TrainsView(context: Context, private val from: String, private val to: Str
     private var next: Row? = null
     private var others = emptyList<Row>()
     private var message = ""
+
+    /** Écrit en petit sous le message. */
+    private var detail = ""
     private var paragraph: StaticLayout? = null
 
     /** Les arrêts du prochain train, chacun sur une ou deux lignes. Vide s'ils sont trop serrés : [stopCount] les remplace. */
@@ -158,7 +165,8 @@ class TrainsView(context: Context, private val from: String, private val to: Str
     /** Petit côté de l'écran, auquel toutes les tailles se rapportent. */
     private val unit get() = minOf(width, height).toFloat()
 
-    fun show(timetable: Timetable?, trouble: Trouble?, now: Long) {
+    /** [reason] : ce qui a causé [trouble], pour qu'une photo de l'écran suffise à le comprendre. */
+    fun show(timetable: Timetable?, trouble: Trouble?, now: Long, reason: String = "") {
         val trains = timetable?.upcoming(now).orEmpty()
         val first = timetable?.next(now)
         next = first?.let { Row(it, now) }
@@ -178,6 +186,7 @@ class TrainsView(context: Context, private val from: String, private val to: Str
             timetable == null || isStale -> "Je demande les horaires…"
             else -> "Aucun train n'est annoncé dans l'heure qui vient."
         }
+        detail = if (message == trouble?.message) reason else ""
         arrange()
         invalidate()
     }
@@ -195,7 +204,14 @@ class TrainsView(context: Context, private val from: String, private val to: Str
         val inside = width - 2 * unit * (MARGIN + PADDING)
         prose.textSize = unit * 0.046f
         paragraph = if (message.isEmpty()) null else {
-            StaticLayout.Builder.obtain(message, 0, message.length, prose, inside.toInt())
+            val words = SpannableStringBuilder(message)
+            if (detail.isNotEmpty()) {
+                words.append("\n\n").append(detail)
+                for (style in listOf(RelativeSizeSpan(0.6f), ForegroundColorSpan(FAINT))) {
+                    words.setSpan(style, message.length, words.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
+            StaticLayout.Builder.obtain(words, 0, words.length, prose, inside.toInt())
                 .setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, 1.25f).build()
         }
         val stops = next?.train?.stops.orEmpty()

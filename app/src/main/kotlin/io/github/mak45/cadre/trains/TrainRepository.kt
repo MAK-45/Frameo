@@ -1,13 +1,15 @@
 package io.github.mak45.cadre.trains
 
+import android.os.Build
 import android.os.SystemClock
+import android.util.Log
 import io.github.mak45.cadre.CadreApp
+import io.github.mak45.cadre.net.httpGet
 import io.github.mak45.cadre.net.isOffline
-import io.github.mak45.cadre.net.readJson
 import org.json.JSONException
+import org.json.JSONObject
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
+import javax.net.ssl.SSLException
 
 /** Ce qu'un écran veut suivre : un trajet, et la clé qui donne accès à ses horaires. */
 data class Trip(val key: String, val from: String, val to: String)
@@ -19,12 +21,13 @@ data class Trip(val key: String, val from: String, val to: String)
 class TrainRepository(private val app: CadreApp) {
     /** Ce que donne une demande : soit [trouble], soit les horaires, avec ce qu'il reste de demandes et pour combien de temps. */
     private class Answer(
-        val trouble: Trouble?, val timetables: Map<Trip, Timetable> = emptyMap(),
+        val trouble: Trouble?, val detail: String = "", val timetables: Map<Trip, Timetable> = emptyMap(),
         val receivedAt: Long = 0, val left: Int? = null, val seconds: Int? = null,
     )
 
     internal var url = IdfMobilites.URL // remplacée par les tests
 
+    private val agent = IdfMobilites.agent(app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty(), Build.VERSION.RELEASE)
     private val refresh = Runnable { fetch() }
     private var trip: Trip? = null
     private var stay: Long? = null
@@ -49,6 +52,10 @@ class TrainRepository(private val app: CadreApp) {
 
     /** Pourquoi la dernière demande a échoué, ou null si elle a réussi. */
     var trouble: Trouble? = null
+        private set
+
+    /** La même chose pour qui doit réparer : un numéro d'erreur, ou ce qu'en dit Android. */
+    var detail = ""
         private set
 
     /** L'heure des gares. Avec celle du cadre, une horloge en retard de trois minutes ferait rater le train. */
@@ -103,6 +110,7 @@ class TrainRepository(private val app: CadreApp) {
     private fun remember(answer: Answer) {
         val time = SystemClock.elapsedRealtime()
         trouble = answer.trouble
+        detail = answer.detail
         if (answer.trouble == null) {
             timetables += answer.timetables
             clock = answer.timetables.values.first().fetchedAt - answer.receivedAt
@@ -114,34 +122,31 @@ class TrainRepository(private val app: CadreApp) {
             (answer.trouble?.let { Pace.afterFailure(it, failures) } ?: Pace.afterAnswer(answer.left, answer.seconds, stay))
     }
 
-    private fun ask(key: String, trips: Set<Trip>): Answer {
-        val connection = URL(url).openConnection() as HttpURLConnection
-        connection.connectTimeout = TIMEOUT_MS
-        connection.readTimeout = TIMEOUT_MS
-        connection.setRequestProperty("apikey", key)
-        connection.setRequestProperty("Accept", "application/json")
-        return try {
-            val status = connection.responseCode
-            val receivedAt = SystemClock.elapsedRealtime() // avant de lire la suite, qui peut prendre plusieurs secondes
-            if (status != 200) return Answer(IdfMobilites.trouble(status, connection.contentType))
-            val json = connection.readJson(MAX_BYTES)
+    private fun ask(key: String, trips: Set<Trip>): Answer = try {
+        val reply = httpGet(url, mapOf("apikey" to key, "Accept" to "application/json", "User-Agent" to agent), MAX_BYTES)
+        if (reply.status == 200) {
+            val json = JSONObject(reply.body)
             Answer(
-                null, trips.associateWith { IdfMobilites.parse(json, it.from, it.to) }, receivedAt,
-                connection.getHeaderField("Ratelimit-Remaining")?.toIntOrNull(),
-                connection.getHeaderField("Ratelimit-Reset")?.toIntOrNull(),
+                null, "", trips.associateWith { IdfMobilites.parse(json, it.from, it.to) }, reply.receivedAt,
+                reply.header("Ratelimit-Remaining")?.toIntOrNull(), reply.header("Ratelimit-Reset")?.toIntOrNull(),
             )
-        } catch (_: JSONException) {
-            Answer(Trouble.SERVICE)
-        } catch (error: IOException) {
-            Answer(if (error.isOffline) Trouble.OFFLINE else Trouble.SERVICE)
-        } finally {
-            connection.disconnect()
+        } else {
+            val trouble = IdfMobilites.trouble(reply.status, reply.header("Content-Type"))
+            failed(trouble, IdfMobilites.explain(reply.status, reply.header("CF-RAY")))
         }
+    } catch (error: JSONException) {
+        failed(Trouble.SERVICE, IdfMobilites.explain(error))
+    } catch (error: IOException) {
+        val trouble = if (error.isOffline) Trouble.OFFLINE else if (error is SSLException) Trouble.SECURITY else Trouble.SERVICE
+        failed(trouble, IdfMobilites.explain(error))
+    }
+
+    private fun failed(trouble: Trouble, detail: String): Answer {
+        Log.w("Cadre", "Trains : $trouble, $detail")
+        return Answer(trouble, detail)
     }
 
     private companion object {
-        const val TIMEOUT_MS = 15_000
-
         /** Tous les trains de la ligne, avec tous leurs arrêts : environ 400 Ko un samedi, davantage aux heures de pointe. */
         const val MAX_BYTES = 3 * 1024 * 1024
     }
