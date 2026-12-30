@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
+import io.github.mak45.cadre.shape.Motion
 
 /** Affichage à volets, comme les anciens panneaux de gare. Les volets ne basculent qu'au changement de minute. */
 class FlipFace(look: Look) : ClockFace(look) {
@@ -14,7 +15,7 @@ class FlipFace(look: Look) : ClockFace(look) {
     private val box = RectF()
     private val flaps = List(3) { Flap() }
 
-    override val animating: Boolean get() = flaps.any { it.moving }
+    override val motion: Motion get() = if (flaps.any { it.moving }) Motion.FAST else Motion.NONE
 
     override fun draw(canvas: Canvas, width: Float, height: Float, time: ClockTime) {
         val values = listOfNotNull(time.hour, time.minute, time.second.takeIf { look.seconds })

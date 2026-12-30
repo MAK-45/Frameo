@@ -16,7 +16,11 @@ dessiner. `MinimalFace` est l'exemple le plus court, `FlipFace` montre une anima
 - Toutes les tailles se calculent à partir de `width` et `height`.
 - Les `Paint`, `Path` et `RectF` sont créés à la construction, jamais dans `draw`.
 - `look` donne la couleur choisie et dit s'il faut les secondes et la date : respecte les trois.
-- Pour une animation, `animating` renvoie vrai tant que la position finale n'a pas été dessinée. Moins d'une seconde.
+- Pour une animation, `motion` dit ce qui bouge encore après `draw` : `FAST` pour un mouvement bref, `SLOW` (une image sur deux)
+  pour un mouvement continu, `NONE` dès que la position finale est dessinée. Un mouvement continu suit `look.lively`, pour
+  qu'on puisse l'éteindre : ajoute `isLively = true` à sa ligne de `CLOCK_FACES`.
+- Un décor qui remplit l'écran se peint une fois dans une image, dans `prepare`, et se rend dans `release`. Avec
+  `hasScenery`, cela se passe sur un thread à part. `GarlandFace` et `FootprintsFace` le montrent. Leurs chiffres d'un seul trait (`Stroke`) servent à tout ce qui s'écrit : fil, pas, craie…
 
 ## En relief
 
@@ -37,7 +41,7 @@ Repères : 12 à 55 appels de dessin, 3 000 à 35 000 triangles, textures de 1 �
 ## Dans les deux cas
 
 1. **Ajoute une ligne à `CLOCK_FACES`** dans `clock/ClockFace.kt`. L'identifiant est enregistré dans les réglages : ne le
-   change plus ensuite. `hasSeconds`, `hasMoods` et `isSolid` disent quels réglages lui montrer.
+   change plus ensuite. `hasSeconds`, `hasMoods`, `isSolid` et `isLively` disent quels réglages lui montrer.
 
 2. **Fais sa vignette**, `app/src/main/assets/remote/cadran-<id>.jpg` : elle sert au menu et au téléphone, et un test la
    réclame. Affiche le cadran sur l'émulateur (skill `essayer-sur-android`) ou sur le cadre, puis enregistre son aperçu :

@@ -4,10 +4,15 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
+import io.github.mak45.cadre.shape.Motion
 
-/** Ce que l'utilisateur a choisi pour son horloge. [bright] et [floating] ne concernent que les cadrans en relief. */
+/**
+ * Ce que l'utilisateur a choisi pour son horloge. [bright] et [floating] ne concernent que les cadrans en relief, [lively]
+ * que ceux qui ont une animation continue.
+ */
 class Look(
     val accent: Int, val seconds: Boolean, val date: Boolean, val bright: Boolean = false, val floating: Boolean = false,
+    val lively: Boolean = false,
 )
 
 /** L'heure à dessiner. [date] est déjà en français, par exemple « Jeudi 25 décembre ». */
@@ -26,13 +31,23 @@ sealed interface Dial
  * Un cadran à plat. Il ne fait que dessiner : [ClockView] s'occupe du temps qui passe.
  *
  * Tout doit être calculé à partir de `width` et `height`, pour marcher en paysage comme en portrait.
- * Créer les [Paint] à la construction, jamais dans [draw].
+ * Créer les [Paint] à la construction, jamais dans [draw]. Un décor qui remplit l'écran se peint dans [prepare] et se rend
+ * dans [release].
  */
 abstract class ClockFace(protected val look: Look) : Dial {
     abstract fun draw(canvas: Canvas, width: Float, height: Float, time: ClockTime)
 
-    /** Vrai pendant une animation : le cadran est alors redessiné en continu. À garder bref. */
-    open val animating: Boolean get() = false
+    /** Ce qui bouge encore après [draw], donc quand redessiner. */
+    open val motion: Motion get() = Motion.NONE
+
+    /** Vrai si [prepare] prend du temps : [ClockView] l'appelle alors sur un thread à part, et ne dessine rien en attendant. */
+    open val hasScenery: Boolean get() = false
+
+    /** Peint le décor pour cette taille. Jamais en même temps que [draw]. */
+    open fun prepare(width: Float, height: Float) = Unit
+
+    /** Rend la mémoire du décor. */
+    open fun release() = Unit
 
     protected fun text(family: String, color: Int, align: Paint.Align = Paint.Align.CENTER) =
         Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
@@ -65,11 +80,12 @@ abstract class ClockFace(protected val look: Look) : Dial {
 /**
  * Un cadran proposé dans les réglages. Sa vignette est `assets/remote/cadran-<id>.jpg`, pour le cadre et le téléphone.
  *
- * Les autres valeurs disent quels réglages lui montrer : [hasSeconds], [hasMoods] (sombre ou clair) et [isSolid] (en relief).
+ * Les autres valeurs disent quels réglages lui montrer : [hasSeconds], [hasMoods] (sombre ou clair), [isSolid] (en relief)
+ * et [isLively] (une animation continue, qu'on peut éteindre).
  */
 class FaceChoice(
     val id: String, val label: String, val hasSeconds: Boolean = true, val hasMoods: Boolean = false, val isSolid: Boolean = false,
-    val create: (Look) -> Dial,
+    val isLively: Boolean = false, val create: (Look) -> Dial,
 ) {
     val image = "cadran-$id.jpg"
 }
@@ -80,6 +96,8 @@ val CLOCK_FACES = listOf(
     FaceChoice("analog", "Aiguilles", create = ::AnalogFace),
     FaceChoice("flip", "Volets", create = ::FlipFace),
     FaceChoice("words", "En toutes lettres", hasSeconds = false, create = ::WordsFace),
+    FaceChoice("garland", "Guirlande", hasSeconds = false, isLively = true, create = ::GarlandFace),
+    FaceChoice("footprints", "Pas dans la neige", hasSeconds = false, isLively = true, create = ::FootprintsFace),
     FaceChoice("flaps", "Volets 3D", hasMoods = true, isSolid = true, create = ::FlapsFace),
     FaceChoice("drums", "Rouleaux 3D", hasMoods = true, isSolid = true, create = ::DrumsFace),
     FaceChoice("hands", "Aiguilles 3D", hasMoods = true, isSolid = true, create = ::HandsFace),

@@ -47,6 +47,10 @@ val ClockType = ScreenType(
             default = "change",
             help = "En continu, la vue tourne doucement sans s'arrêter : le cadre travaille plus et chauffe un peu.",
         ).onlyIf("face", facesWith { it.isSolid }),
+        Toggle(
+            "lively", "Animation continue", true,
+            help = "La neige tombe, les ampoules scintillent. Éteinte, l'horloge ne bouge qu'à chaque minute et le cadre se repose.",
+        ).onlyIf("face", facesWith { it.isLively }),
         Toggle("showSeconds", "Secondes", false).onlyIf("face", facesWith { it.hasSeconds }),
         Toggle("date", "Date", true),
     ),
@@ -65,6 +69,7 @@ class ClockScene(context: Context, app: CadreApp, screen: Screen) : Scene(contex
         date = screen.values.on("date"),
         bright = screen.values.text("mood") == "light",
         floating = screen.values.text("motion") == "always",
+        lively = screen.values.on("lively"),
     )
     private val face = CLOCK_FACES.first { it.id == screen.values.text("face") }.create(look)
     private val cover = View(context).apply { setBackgroundColor(Color.BLACK) }

@@ -19,6 +19,7 @@ import io.github.mak45.cadre.trains.Trouble
 import io.github.mak45.cadre.ui.OverlayView
 import io.github.mak45.cadre.weather.Sky
 import io.github.mak45.cadre.weather.WeatherIcon
+import io.github.mak45.cadre.shape.Motion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -30,7 +31,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
 import java.io.File
+import java.time.Duration
 import java.time.Instant
 import java.util.Calendar
 
@@ -52,11 +55,34 @@ class ScreenshotTest {
             for ((hour, minute, second) in times) {
                 val time = ClockTime(hour, minute, second, "Mercredi 30 septembre")
                 val name = "horloge-${choice.id}-%02d%02d".format(hour, minute)
-                val look = Look(accents[i % accents.size].toInt(), seconds = hour != 1, date = true)
+                val look = Look(accents[i % accents.size].toInt(), seconds = hour != 1, date = true, lively = true)
                 val face = choice.create(look) as? ClockFace ?: continue // les cadrans en relief demandent une puce graphique
                 Captures.save("$name-paysage") { it.drawColor(Color.BLACK); face.draw(it, 1280f, 800f, time) }
                 Captures.save("$name-portrait", 800, 1280) { it.drawColor(Color.BLACK); face.draw(it, 800f, 1280f, time) }
             }
+        }
+    }
+
+    /** À assembler en film pour juger un mouvement : `ffmpeg -framerate 10 -i horloge-garland-film-%03d.png film.mp4`. */
+    @Test
+    fun `les cadrans de Noel, image par image pendant un changement d'heure`() {
+        for (id in listOf("garland", "footprints")) for (lively in listOf(true, false)) {
+            val face = CLOCK_FACES.first { it.id == id }.create(Look(Color.WHITE, seconds = false, date = true, lively = lively)) as ClockFace
+            val screen = Bitmap.createBitmap(640, 400, Bitmap.Config.ARGB_8888)
+            face.draw(Canvas(screen), 640f, 400f, ClockTime(19, 59, 59, "Jeudi 24 décembre"))
+            assertEquals("$id : au repos au départ", if (lively) Motion.SLOW else Motion.NONE, face.motion)
+            var moving = 0
+            for (image in 0 until 125) {
+                val time = ClockTime(20, 0, 0, "Jeudi 24 décembre")
+                if (lively) Captures.save("horloge-$id-film-%03d".format(image), 640, 400) { face.draw(it, 640f, 400f, time) }
+                else face.draw(Canvas(screen), 640f, 400f, time)
+                if (face.motion != Motion.NONE) moving++
+                ShadowSystemClock.advanceBy(Duration.ofMillis(100))
+            }
+            if (!lively) assertTrue("$id : bouge, puis s'arrête (${moving / 10f} s)", moving in 20..120)
+            face.release()
+            face.draw(Canvas(screen), 640f, 400f, ClockTime(20, 1, 0, "Jeudi 24 décembre"))
+            face.release()
         }
     }
 

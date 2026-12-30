@@ -7,7 +7,8 @@ root, ni compte, ni serveur, et l'ordinateur ne sert qu'à l'installation. Tout 
 ![Six écrans du cadre : horloges à volets, en blocs, à tubes Nixie et à aiguilles, une photo avec l'heure, la météo](docs/images/apercu.jpg)
 
 - **Horloges** dessinées par le cadre lui-même : cinq en 3D (volets, rouleaux, aiguilles, mur de blocs, tubes Nixie) et
-  quatre à plat. Couleur, ambiance claire ou sombre, secondes et date au choix.
+  six à plat, dont deux de Noël : une guirlande, et un lutin qui écrit l'heure dans la neige. Couleur, ambiance claire ou
+  sombre, secondes et date au choix.
 - **Photos** de la carte SD : dossiers, ordre aléatoire, rotation automatique, fondu, fond flou au lieu de bandes noires.
 - **Météo** sur 6 jours, sans clé ni compte.
 - **Trains** de la ligne J en temps réel : les minutes avant le prochain, « Direct » ou « Non direct », la voie et le retard.

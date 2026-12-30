@@ -3,6 +3,7 @@ package io.github.mak45.cadre.clock
 import android.content.Context
 import android.graphics.Canvas
 import android.view.View
+import io.github.mak45.cadre.shape.Motion
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -40,6 +41,12 @@ class ClockView(context: Context, zone: TimeZone, private val everySecond: Boole
     private val clock = ClockReader(zone)
     private var time = clock.read()
     private var running = false
+
+    /** Faux tant que le décor se peint. Le compteur fait oublier une préparation dont la taille n'est plus la bonne. */
+    private var ready = !face.hasScenery
+    @Volatile
+    private var preparation = 0
+
     private val tick = Runnable {
         time = clock.read()
         invalidate()
@@ -54,7 +61,33 @@ class ClockView(context: Context, zone: TimeZone, private val everySecond: Boole
     fun stop() {
         running = false
         removeCallbacks(tick)
+        if (!face.hasScenery) return
+        ready = false
+        preparation++
+        aside { face.release() }
     }
+
+    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
+        super.onSizeChanged(width, height, oldWidth, oldHeight)
+        if (!face.hasScenery || width == 0 || height == 0) return
+        ready = false
+        val mine = ++preparation
+        aside {
+            // Arrêtée avant d'avoir commencé : ne rien peindre, personne ne le rendrait.
+            if (mine != preparation) return@aside
+            face.prepare(width.toFloat(), height.toFloat())
+            post {
+                if (mine != preparation) return@post
+                ready = true
+                alpha = 0f
+                animate().alpha(1f).setDuration(FADE_MS)
+                invalidate()
+            }
+        }
+    }
+
+    /** Peindre un décor prend une seconde ou deux sur le cadre : le menu ne doit pas se figer pendant ce temps. */
+    private fun aside(work: () -> Unit) = Thread { synchronized(face) { work() } }.start()
 
     private fun scheduleTick() {
         removeCallbacks(tick)
@@ -62,11 +95,19 @@ class ClockView(context: Context, zone: TimeZone, private val everySecond: Boole
     }
 
     override fun onDraw(canvas: Canvas) {
+        if (!ready) return
         face.draw(canvas, width.toFloat(), height.toFloat(), time)
-        if (face.animating) postInvalidateOnAnimation()
+        when (face.motion) {
+            Motion.FAST -> postInvalidateOnAnimation()
+            Motion.SLOW -> postInvalidateDelayed(SKIP_MS) // une image sur deux
+            Motion.NONE -> Unit
+        }
     }
 
     companion object {
+        private const val SKIP_MS = 20L
+        private const val FADE_MS = 350L
+
         /** « Jeudi 25 décembre ». */
         fun frenchDate(now: Long, zone: TimeZone): String {
             val format = SimpleDateFormat("EEEE d MMMM", Locale.FRANCE).apply { timeZone = zone }
